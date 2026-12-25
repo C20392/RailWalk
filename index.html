@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>RailWalk</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- 3D 畫布容器 -->
+  <div id="canvas-container"></div>
+
+  <!-- 頂部狀態面板 -->
+  <header class="top-bar">
+    <button id="menu-btn" class="icon-btn" aria-label="開啟選單">☰</button>
+    <div class="station-badge">
+      <span id="line-dot" class="line-dot"></span>
+      <span id="station-name">小南門站 G11</span>
+    </div>
+    <button id="sound-btn" class="icon-btn" aria-label="切換聲音">🔊</button>
+  </header>
+
+  <!-- 側邊漢堡選單面板 -->
+  <aside id="side-menu" class="side-menu hidden">
+    <div class="menu-header">
+      <h2>車站導覽面板</h2>
+      <button id="close-menu-btn" class="icon-btn" aria-label="關閉選單">✕</button>
+    </div>
+    <div class="menu-section">
+      <p class="menu-label">松山新店線 (G)</p>
+      <button class="menu-item" data-station="xiaonanmen">小南門站 (G11)</button>
+      <button class="menu-item" data-station="ximen">西門站 (G12)</button>
+    </div>
+    <div class="menu-section">
+      <p class="menu-label">列車狀態</p>
+      <p id="train-status" class="status-text">列車進站中…</p>
+    </div>
+  </aside>
+
+  <!-- 底部互動與提示 -->
+  <div id="action-hint" class="action-hint hidden">
+    <button id="action-btn" class="action-btn">上車前往下一站</button>
+  </div>
+
+  <!-- 左下角虛擬搖桿 -->
+  <div id="joystick-zone" class="joystick-zone">
+    <div id="joystick-base" class="joystick-base">
+      <div id="joystick-stick" class="joystick-stick"></div>
+    </div>
+  </div>
+
+  <!-- 引入 Three.js 與主程式 -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
