@@ -38,7 +38,7 @@ window.RailWalkStation = (() => {
     ctx.fillStyle = lineHex;
     ctx.fillRect(0, 0, 512, 160);
 
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.65)";
+    ctx.strokeStyle = "rgba(255,255,255,0.65)";
     ctx.lineWidth = 4;
     ctx.strokeRect(8, 8, 496, 144);
 
@@ -66,29 +66,120 @@ window.RailWalkStation = (() => {
     return new THREE.CanvasTexture(canvas);
   }
 
+  function createCarBadgeTexture(carNum, lineHex) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 160;
+    canvas.height = 128;
+    const ctx = canvas.getContext("2d");
+
+    ctx.fillStyle = "#163b2d";
+    ctx.fillRect(0, 0, 160, 128);
+    ctx.fillStyle = lineHex;
+    ctx.fillRect(0, 0, 160, 18);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.textAlign = "center";
+    ctx.font = "bold 22px sans-serif";
+    ctx.fillText("車廂 Car", 80, 48);
+    ctx.font = "bold 56px sans-serif";
+    ctx.fillText(String(carNum), 80, 106);
+
+    return new THREE.CanvasTexture(canvas);
+  }
+
+  function createWarningTexture() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 256;
+    canvas.height = 128;
+    const ctx = canvas.getContext("2d");
+
+    ctx.fillStyle = "#f4c430";
+    ctx.fillRect(0, 0, 256, 128);
+    ctx.strokeStyle = "#222222";
+    ctx.lineWidth = 6;
+    ctx.strokeRect(6, 6, 244, 116);
+
+    ctx.fillStyle = "#111111";
+    ctx.textAlign = "center";
+    ctx.font = "bold 28px sans-serif";
+    ctx.fillText("小心月台間隙", 128, 54);
+    ctx.font = "bold 20px sans-serif";
+    ctx.fillText("Mind the gap", 128, 94);
+
+    return new THREE.CanvasTexture(canvas);
+  }
+
+  function createRouteMapTexture(station, targetName, lineHex) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 640;
+    canvas.height = 140;
+    const ctx = canvas.getContext("2d");
+
+    ctx.fillStyle = "#f7f9fb";
+    ctx.fillRect(0, 0, 640, 140);
+    ctx.fillStyle = lineHex;
+    ctx.fillRect(0, 0, 640, 26);
+
+    const stops = ["西門", "小南門", "中正紀念堂", "古亭", "公館", "新店"];
+    const startX = 68;
+    const gap = 100;
+
+    ctx.strokeStyle = lineHex;
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(startX, 74);
+    ctx.lineTo(startX + gap * (stops.length - 1), 74);
+    ctx.stroke();
+
+    stops.forEach((name, idx) => {
+      const x = startX + idx * gap;
+      const isCurrent = name === station.name;
+      ctx.fillStyle = isCurrent ? "#d9480f" : "#ffffff";
+      ctx.beginPath();
+      ctx.arc(x, 74, isCurrent ? 12 : 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = lineHex;
+      ctx.stroke();
+
+      ctx.fillStyle = "#1e293b";
+      ctx.font = isCurrent ? "bold 18px sans-serif" : "15px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(name, x, 114);
+    });
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 16px sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(`路線圖・往 ${targetName || "終點"}`, 16, 18);
+
+    return new THREE.CanvasTexture(canvas);
+  }
+
   function createScreenTexture(station, targetName, lineHex) {
     const canvas = document.createElement("canvas");
     canvas.width = 512;
     canvas.height = 256;
     const ctx = canvas.getContext("2d");
 
-    ctx.fillStyle = "#10202e";
+    ctx.fillStyle = "#090d12";
     ctx.fillRect(0, 0, 512, 256);
 
     ctx.fillStyle = lineHex;
-    ctx.fillRect(0, 0, 512, 54);
+    ctx.fillRect(0, 0, 512, 46);
 
+    ctx.textAlign = "center";
     ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 28px sans-serif";
-    ctx.fillText(`${station.name || ""} 資訊顯示器`, 20, 36);
+    ctx.font = "bold 24px sans-serif";
+    ctx.fillText(`${station.name || ""} 資訊顯示器`, 256, 31);
 
-    ctx.fillStyle = "#8ce99a";
-    ctx.font = "bold 36px sans-serif";
-    ctx.fillText(`往 ${targetName || "終點"}`, 24, 118);
+    ctx.fillStyle = "#7dffb3";
+    ctx.font = "bold 46px sans-serif";
+    ctx.fillText(`往 ${targetName || "終點"}`, 256, 134);
 
-    ctx.fillStyle = "#dce8f2";
-    ctx.font = "24px sans-serif";
-    ctx.fillText("請於黃線後方候車・走入車廂即可搭車", 24, 178);
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "22px sans-serif";
+    ctx.fillText("請於黃線後方候車", 256, 198);
 
     return new THREE.CanvasTexture(canvas);
   }
@@ -118,7 +209,7 @@ window.RailWalkStation = (() => {
     });
   }
 
-  function addApgAndWallBand(group, station) {
+  function addApgWithDetails(group, station, lineHex, targetName) {
     const len = station.length || 140;
     const width = station.width || 12;
     const apgMat = new THREE.MeshStandardMaterial({ color: 0xa6b2bd, metalness: 0.45, roughness: 0.4 });
@@ -132,15 +223,49 @@ window.RailWalkStation = (() => {
       color: new THREE.Color(station.wallColor || "#eadcc0"),
       roughness: 0.7
     });
+    const routeTex = createRouteMapTexture(station, targetName, lineHex);
+    const warnTex = createWarningTexture();
+    const carBadges = [1, 2, 3, 4].map(n => createCarBadgeTexture(n, lineHex));
 
-    [-width / 2 + 0.18, width / 2 - 0.18].forEach(x => {
-      const apgWall = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.32, len - 4), apgMat);
-      apgWall.position.set(x, 0.66, 0);
-      const apgGlass = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.48, len - 6), glassMat);
-      apgGlass.position.set(x, 1.12, 0);
-      const wallBand = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.78, len - 4), wallMat);
-      wallBand.position.set(x, 3.35, 0);
-      group.add(apgWall, apgGlass, wallBand);
+    [-width / 2 + 0.18, width / 2 - 0.18].forEach((x, sideIdx) => {
+      const isRight = sideIdx === 1;
+      const rotY = isRight ? -Math.PI / 2 : Math.PI / 2;
+      const faceX = x + (isRight ? -0.14 : 0.14);
+
+      const wallBand = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.72, len - 4), wallMat);
+      wallBand.position.set(x, 3.65, 0);
+      group.add(wallBand);
+
+      let carIdx = 0;
+      for (let z = -len / 2 + 12; z <= len / 2 - 12; z += 14) {
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.38, 12.6), apgMat);
+        frame.position.set(x, 0.69, z);
+        const glass = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.56, 11.4), glassMat);
+        glass.position.set(x, 1.08, z);
+        group.add(frame, glass);
+
+        const warn = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.52), new THREE.MeshBasicMaterial({ map: warnTex }));
+        warn.position.set(faceX, 1.36, z - 4.4);
+        warn.rotation.y = rotY;
+        group.add(warn);
+
+        const badgeTex = carBadges[carIdx % carBadges.length];
+        carIdx += 1;
+        const badge = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 0.62), new THREE.MeshBasicMaterial({ map: badgeTex }));
+        badge.position.set(faceX, 1.36, z + 4.4);
+        badge.rotation.y = rotY;
+        group.add(badge);
+
+        if (carIdx % 2 === 1) {
+          const mapPlane = new THREE.Mesh(
+            new THREE.PlaneGeometry(3.4, 0.68),
+            new THREE.MeshBasicMaterial({ map: routeTex })
+          );
+          mapPlane.position.set(faceX, 1.38, z);
+          mapPlane.rotation.y = rotY;
+          group.add(mapPlane);
+        }
+      }
     });
   }
 
@@ -152,11 +277,11 @@ window.RailWalkStation = (() => {
 
     for (let z = -len / 2 + 18; z <= len / 2 - 18; z += 28) {
       const bR = new THREE.Mesh(boardGeo, boardMat);
-      bR.position.set(width / 2 - 0.42, 3.35, z);
+      bR.position.set(width / 2 - 0.42, 3.65, z);
       bR.rotation.y = -Math.PI / 2;
 
       const bL = new THREE.Mesh(boardGeo, boardMat);
-      bL.position.set(-width / 2 + 0.42, 3.35, z);
+      bL.position.set(-width / 2 + 0.42, 3.65, z);
       bL.rotation.y = Math.PI / 2;
 
       group.add(bR, bL);
@@ -195,58 +320,52 @@ window.RailWalkStation = (() => {
     }
   }
 
-  function addEscalator(group, cfg, boardTex) {
+  function addEscalator(group, station, cfg, boardTex) {
+    const len = station.length || 140;
     const unit = new THREE.Group();
-    const escLen = cfg.length || 12;
+    const escLen = Math.min(cfg.length || 8, 8.5);
     const steelMat = new THREE.MeshStandardMaterial({ color: 0xb6c0c9, metalness: 0.65, roughness: 0.3 });
     const stepMat = new THREE.MeshStandardMaterial({ color: 0x38414a, roughness: 0.7 });
     const railMat = new THREE.MeshStandardMaterial({ color: 0x1d2329, roughness: 0.4 });
 
-    [-1.15, 1.15].forEach(x => {
-      const slope = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.3, escLen), stepMat);
-      slope.position.set(x, 1.4, 0);
-      slope.rotation.x = -0.34;
+    [-0.95, 0.95].forEach(x => {
+      const slope = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.24, escLen), stepMat);
+      slope.position.set(x, 1.05, 0);
+      slope.rotation.x = -0.26;
       unit.add(slope);
 
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, escLen + 0.2), railMat);
-      rail.position.set(x, 2.3, 0);
-      rail.rotation.x = -0.34;
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, escLen), railMat);
+      rail.position.set(x, 1.75, 0);
+      rail.rotation.x = -0.26;
       unit.add(rail);
     });
 
-    const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.5, escLen - 0.5), steelMat);
-    sideWall.position.set(0, 1.25, 0);
+    const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.9, escLen - 0.6), steelMat);
+    sideWall.position.set(0, 0.95, 0);
     unit.add(sideWall);
 
     if (cfg.hasBoard && boardTex) {
-      const signGeo = new THREE.PlaneGeometry(3.2, 1.0);
-      const signMat = new THREE.MeshBasicMaterial({ map: boardTex });
-
-      const signR = new THREE.Mesh(signGeo, signMat);
-      signR.position.set(0.18, 1.45, 0);
-      signR.rotation.y = Math.PI / 2;
-
-      const signL = new THREE.Mesh(signGeo, signMat);
-      signL.position.set(-0.18, 1.45, 0);
-      signL.rotation.y = -Math.PI / 2;
-
-      unit.add(signR, signL);
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.82), new THREE.MeshBasicMaterial({ map: boardTex }));
+      sign.position.set(0, 2.25, 0);
+      unit.add(sign);
     }
 
-    unit.position.set(cfg.x || 0, 0, cfg.z || 0);
+    const safeZ = cfg.z ?? (-len / 2 + 10);
+    unit.position.set(cfg.x || 0, 0, safeZ);
     group.add(unit);
   }
 
   function addScreen(group, station, cfg, targetName, lineHex) {
     const width = station.width || 12;
+    const height = station.height || 5.2;
     const xSide = cfg.xSide >= 0 ? 1 : -1;
     const tex = createScreenTexture(station, targetName, lineHex);
 
     const mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(cfg.width || 4.2, cfg.height || 2.0),
+      new THREE.PlaneGeometry(2.4, 0.92),
       new THREE.MeshBasicMaterial({ map: tex })
     );
-    mesh.position.set(xSide * (width / 2 - 0.45), cfg.y || 2.35, cfg.z || 0);
+    mesh.position.set(xSide * (width / 2 - 1.6), height - 0.95, cfg.z || 0);
     mesh.rotation.y = xSide > 0 ? -Math.PI / 2 : Math.PI / 2;
     group.add(mesh);
   }
@@ -285,7 +404,7 @@ window.RailWalkStation = (() => {
     const boardTex = createStationBoardTexture(station, lineHex);
 
     addFloorAndYellowLine(group, station);
-    addApgAndWallBand(group, station);
+    addApgWithDetails(group, station, lineHex, targetName);
     addBoardSeries(group, station, boardTex);
 
     if (preset === "stacked_apg") {
@@ -294,7 +413,7 @@ window.RailWalkStation = (() => {
 
     addCeilingAndLights(group, station);
 
-    (station.escalators || []).forEach(cfg => addEscalator(group, cfg, boardTex));
+    (station.escalators || []).forEach(cfg => addEscalator(group, station, cfg, boardTex));
     (station.screens || []).forEach(cfg => addScreen(group, station, cfg, targetName, lineHex));
     (station.benches || []).forEach(cfg => addBench(group, cfg));
 
