@@ -43,8 +43,8 @@
 
   // Three.js 初始化
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xdbe8f4);
-  scene.fog = new THREE.Fog(0xdbe8f4, 24, 95);
+  scene.background = new THREE.Color(0xcddae6);
+  scene.fog = new THREE.Fog(0xcddae6, 26, 105);
 
   const camera = new THREE.PerspectiveCamera(
     68,
@@ -60,11 +60,63 @@
   container.appendChild(renderer.domElement);
 
   // 光源
-  const hemiLight = new THREE.HemisphereLight(0xffffff, 0x8ea3b8, 1.15);
+  const hemiLight = new THREE.HemisphereLight(0xf8fbff, 0x7c8f9e, 1.15);
   scene.add(hemiLight);
-  const dirLight = new THREE.DirectionalLight(0xffffff, 0.7);
-  dirLight.position.set(12, 20, 10);
+  const dirLight = new THREE.DirectionalLight(0xffffff, 0.75);
+  dirLight.position.set(10, 22, 12);
   scene.add(dirLight);
+
+  // 動態產生磁磚貼圖（免外部圖檔）
+  function createTileTexture(baseHex, lineHex) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = lineHex;
+    ctx.lineWidth = 4;
+    for (let i = 0; i <= 256; i += 64) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i, 256);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, i);
+      ctx.lineTo(256, i);
+      ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(6, 40);
+    return tex;
+  }
+
+  // 動態產生站名牌貼圖
+  function createSignTexture(title, code, bgHex) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 128;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, 512, 128);
+    ctx.fillStyle = bgHex;
+    ctx.fillRect(0, 0, 512, 26);
+    ctx.fillRect(0, 108, 512, 20);
+    ctx.fillStyle = bgHex;
+    ctx.fillRect(24, 42, 84, 52);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 30px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(code, 66, 68);
+    ctx.fillStyle = "#1f2d3d";
+    ctx.font = "bold 46px sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(title, 128, 70);
+    return new THREE.CanvasTexture(canvas);
+  }
 
   function ensureAudio() {
     if (!soundEnabled) return null;
@@ -82,14 +134,13 @@
     const ctx = ensureAudio();
     if (!ctx) return;
 
-    // 簡化合成旋律（可用於各線辨識，不依賴外部音檔）
     const notes = melodyId === "taipei_g"
       ? [
-          { f: 659.25, t: 0.0, d: 0.16 }, // E5
-          { f: 783.99, t: 0.18, d: 0.16 }, // G5
-          { f: 987.77, t: 0.36, d: 0.22 }, // B5
-          { f: 880.0, t: 0.62, d: 0.16 }, // A5
-          { f: 783.99, t: 0.80, d: 0.32 }  // G5
+          { f: 659.25, t: 0.0, d: 0.16 },
+          { f: 783.99, t: 0.18, d: 0.16 },
+          { f: 987.77, t: 0.36, d: 0.22 },
+          { f: 880.0, t: 0.62, d: 0.16 },
+          { f: 783.99, t: 0.80, d: 0.32 }
         ]
       : [
           { f: 523.25, t: 0.0, d: 0.18 },
@@ -134,61 +185,129 @@
     const group = new THREE.Group();
     const len = station.length || 140;
     const width = station.width || 12;
-    const height = station.height || 4.2;
-    const lineColor = new THREE.Color(lineData.lineColor || "#008659");
+    const height = station.height || 4.6;
+    const lineHex = lineData.lineColor || "#008659";
+    const lineColor = new THREE.Color(lineHex);
 
-    // 月台地面
-    const floorMat = new THREE.MeshStandardMaterial({ color: station.floorColor || "#d7dce0", roughness: 0.8 });
+    // 月台磁磚地面
+    const floorTex = createTileTexture(station.floorColor || "#cfd6dc", "#b5c0ca");
+    const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.65 });
     const floor = new THREE.Mesh(new THREE.BoxGeometry(width, 0.4, len), floorMat);
     floor.position.set(0, -0.2, 0);
     group.add(floor);
 
     // 黃色警戒線（兩側）
     const lineMat = new THREE.MeshBasicMaterial({ color: 0xf4c430 });
-    [-width / 2 + 0.7, width / 2 - 0.7].forEach(x => {
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.03, len - 4), lineMat);
+    [-width / 2 + 0.75, width / 2 - 0.75].forEach(x => {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.03, len - 2), lineMat);
       strip.position.set(x, 0.02, 0);
       group.add(strip);
     });
 
-    // 天花板與燈帶
-    const ceilMat = new THREE.MeshStandardMaterial({ color: station.wallColor || "#e9efe8", roughness: 0.9 });
-    const ceil = new THREE.Mesh(new THREE.BoxGeometry(width + 8, 0.3, len + 16), ceilMat);
+    // 月台門 (PSD) - 玻璃與金屬門框
+    const psdFrameMat = new THREE.MeshStandardMaterial({ color: 0xd8e0e6, metalness: 0.3, roughness: 0.4 });
+    const psdGlassMat = new THREE.MeshStandardMaterial({
+      color: 0xaad4ec,
+      transparent: true,
+      opacity: 0.32,
+      roughness: 0.15
+    });
+    const psdStripeMat = new THREE.MeshBasicMaterial({ color: lineColor });
+
+    [-width / 2 + 0.15, width / 2 - 0.15].forEach(x => {
+      // 上方導軌色帶
+      const header = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.32, len - 2), psdFrameMat);
+      header.position.set(x, 2.25, 0);
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.1, len - 2), psdStripeMat);
+      stripe.position.set(x, 2.18, 0);
+      group.add(header, stripe);
+
+      // 連續玻璃與立柱
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.1, len - 4), psdGlassMat);
+      glass.position.set(x, 1.05, 0);
+      group.add(glass);
+
+      for (let z = -len / 2 + 6; z <= len / 2 - 6; z += 8) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.3, 0.18), psdFrameMat);
+        post.position.set(x, 1.15, z);
+        group.add(post);
+      }
+    });
+
+    // 外側軌道牆面（隧道感）
+    const outerWallMat = new THREE.MeshStandardMaterial({ color: 0x2c3640, roughness: 0.9 });
+    [-width / 2 - 5.2, width / 2 + 5.2].forEach(x => {
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(0.4, height + 2, len + 20), outerWallMat);
+      wall.position.set(x, height / 2 - 0.5, 0);
+      group.add(wall);
+    });
+
+    // 天花板與格柵樑柱
+    const ceilMat = new THREE.MeshStandardMaterial({ color: station.wallColor || "#e9efe8", roughness: 0.85 });
+    const ceil = new THREE.Mesh(new THREE.BoxGeometry(width + 11, 0.3, len + 20), ceilMat);
     ceil.position.set(0, height, 0);
     group.add(ceil);
 
+    const beamMat = new THREE.MeshStandardMaterial({ color: 0xbec8d1, roughness: 0.7 });
     const lightMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    for (let z = -len / 2 + 10; z <= len / 2 - 10; z += 16) {
-      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.08, 4.5), lightMat);
-      lamp.position.set(0, height - 0.18, z);
-      group.add(lamp);
+    for (let z = -len / 2 + 8; z <= len / 2 - 8; z += 12) {
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(width + 10, 0.28, 0.45), beamMat);
+      beam.position.set(0, height - 0.22, z);
+      group.add(beam);
+
+      const lampL = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 4.2), lightMat);
+      lampL.position.set(-width / 4, height - 0.18, z);
+      const lampR = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 4.2), lightMat);
+      lampR.position.set(width / 4, height - 0.18, z);
+      group.add(lampL, lampR);
     }
 
-    // 月台柱子
-    const pillarMat = new THREE.MeshStandardMaterial({ color: station.pillarColor || lineColor, roughness: 0.5 });
-    for (let z = -len / 2 + 14; z <= len / 2 - 14; z += 22) {
-      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.8, height, 0.8), pillarMat);
+    // 月台柱子＋站名牌
+    const pillarMat = new THREE.MeshStandardMaterial({ color: station.pillarColor || lineColor, roughness: 0.45 });
+    const signTex = createSignTexture(station.name, station.code, lineHex);
+    const signMat = new THREE.MeshBasicMaterial({ map: signTex });
+    const signGeo = new THREE.PlaneGeometry(2.6, 0.65);
+
+    for (let z = -len / 2 + 16; z <= len / 2 - 16; z += 24) {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.95, height, 0.95), pillarMat);
       pillar.position.set(0, height / 2, z);
       group.add(pillar);
+
+      // 柱面兩側懸掛站名牌
+      const signFront = new THREE.Mesh(signGeo, signMat);
+      signFront.position.set(0, 2.7, z + 0.5);
+      const signBack = new THREE.Mesh(signGeo, signMat);
+      signBack.position.set(0, 2.7, z - 0.5);
+      signBack.rotation.y = Math.PI;
+      group.add(signFront, signBack);
     }
 
+    // 樓梯／電扶梯井（增加西門／小南門站體層次感）
+    const stairRailMat = new THREE.MeshStandardMaterial({ color: 0x7b8d9e, metalness: 0.4, roughness: 0.35 });
+    const stairBox = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.05, 8.5), stairRailMat);
+    stairBox.position.set(0, 0.52, -6);
+    group.add(stairBox);
+
     // 兩側軌道
-    const trackMat = new THREE.MeshStandardMaterial({ color: 0x3b4856, roughness: 0.9 });
+    const trackMat = new THREE.MeshStandardMaterial({ color: 0x2f3b46, roughness: 0.95 });
     [-width / 2 - 2.6, width / 2 + 2.6].forEach(x => {
-      const bed = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.2, len + 40), trackMat);
+      const bed = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.2, len + 40), trackMat);
       bed.position.set(x, -1.1, 0);
       group.add(bed);
     });
 
-    // 列車模型（停靠在右側軌道）
+    // 列車模型（停靠在右側軌道月台門外）
     const trainGroup = new THREE.Group();
-    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xe6ecf2, metalness: 0.25, roughness: 0.4 });
-    const stripeMat = new THREE.MeshStandardMaterial({ color: lineColor, roughness: 0.5 });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(2.7, 2.7, 46), bodyMat);
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xeaf0f5, metalness: 0.25, roughness: 0.35 });
+    const stripeMat = new THREE.MeshStandardMaterial({ color: lineColor, roughness: 0.4 });
+    const winMat = new THREE.MeshBasicMaterial({ color: 0x283747 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(2.7, 2.75, 48), bodyMat);
     body.position.set(0, 1.45, 0);
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.76, 0.35, 46), stripeMat);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.76, 0.34, 48), stripeMat);
     stripe.position.set(0, 2.25, 0);
-    trainGroup.add(body, stripe);
+    const winStrip = new THREE.Mesh(new THREE.BoxGeometry(2.74, 0.72, 44), winMat);
+    winStrip.position.set(0, 1.55, 0);
+    trainGroup.add(body, stripe, winStrip);
     trainGroup.position.set(width / 2 + 2.6, -1.0, -len);
     group.add(trainGroup);
 
@@ -197,13 +316,13 @@
     scene.add(group);
 
     // 重置玩家位置
-    player.pos.set(-1.5, 1.7, 12);
+    player.pos.set(-1.8, 1.7, 14);
     player.yaw = 0;
     player.pitch = 0;
 
     // 更新 UI
     stationNameEl.textContent = `${station.name} ${station.code}`;
-    lineDotEl.style.background = lineData.lineColor || "#008659";
+    lineDotEl.style.background = lineHex;
     trainState = "approaching";
     trainTimer = 0;
     updateActionHint();
