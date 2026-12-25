@@ -1,4 +1,8 @@
 window.RailWalkStation = (() => {
+  function cleanDestText(targetName) {
+    return String(targetName || "終點").replace(/^往\s*/, "").trim() || "終點";
+  }
+
   function createTileTexture(baseHex, lineHex, repeatX = 10, repeatY = 65) {
     const canvas = document.createElement("canvas");
     canvas.width = 256;
@@ -109,10 +113,6 @@ window.RailWalkStation = (() => {
     return new THREE.CanvasTexture(canvas);
   }
 
-    function cleanDestText(targetName) {
-    return String(targetName || "終點").replace(/^往\s*/, "").trim() || "終點";
-  }
-
   function createRouteMapTexture(station, targetName, lineHex) {
     const canvas = document.createElement("canvas");
     canvas.width = 1280;
@@ -122,7 +122,6 @@ window.RailWalkStation = (() => {
     ctx.fillStyle = "#f4f6f5";
     ctx.fillRect(0, 0, 1280, 280);
 
-    // 頂部綠線包邊
     ctx.fillStyle = lineHex;
     ctx.fillRect(0, 0, 1280, 28);
     ctx.fillStyle = "#ffffff";
@@ -212,6 +211,31 @@ window.RailWalkStation = (() => {
     return new THREE.CanvasTexture(canvas);
   }
 
+  function addFloorAndYellowLine(group, station) {
+    const len = station.length || 140;
+    const width = station.width || 12;
+    const floorTex = createTileTexture(
+      station.floorColor || "#ebe6dc",
+      station.tileLineColor || "#c9c2b6",
+      10,
+      Math.max(20, Math.round(len / 2.2))
+    );
+
+    const floor = new THREE.Mesh(
+      new THREE.BoxGeometry(width, 0.4, len),
+      new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.72 })
+    );
+    floor.position.set(0, -0.2, 0);
+    group.add(floor);
+
+    const yellowMat = new THREE.MeshBasicMaterial({ color: 0xf4c430 });
+    [-width / 2 + 0.7, width / 2 - 0.7].forEach(x => {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.03, len - 2), yellowMat);
+      strip.position.set(x, 0.02, 0);
+      group.add(strip);
+    });
+  }
+
   function addApgWithDetails(group, station, lineHex, targetName) {
     const len = station.length || 140;
     const width = station.width || 12;
@@ -244,7 +268,6 @@ window.RailWalkStation = (() => {
 
       let carIdx = 0;
       for (let z = -len / 2 + 12; z <= len / 2 - 12; z += 14) {
-        // 矮框＋深色玻璃門扇＋垂直分隔柱
         const baseRail = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.24, 12.8), apgMat);
         baseRail.position.set(x, 0.12, z);
         const topTrim = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.1, 12.8), trimMat);
@@ -259,7 +282,6 @@ window.RailWalkStation = (() => {
           group.add(post);
         }
 
-        // 黃色警示貼紙
         const warn = new THREE.Mesh(
           new THREE.PlaneGeometry(1.35, 0.42),
           new THREE.MeshBasicMaterial({ map: warnTex })
@@ -268,7 +290,6 @@ window.RailWalkStation = (() => {
         warn.rotation.y = rotY;
         group.add(warn);
 
-        // 縮小並對齊的車廂編號徽章
         const badgeTex = carBadges[carIdx % carBadges.length];
         carIdx += 1;
         const badge = new THREE.Mesh(
@@ -279,7 +300,6 @@ window.RailWalkStation = (() => {
         badge.rotation.y = rotY;
         group.add(badge);
 
-        // 橫幅路線圖面板（貼在門楣上方）
         if (carIdx % 2 === 1) {
           const mapPlane = new THREE.Mesh(
             new THREE.PlaneGeometry(4.8, 0.96),
@@ -348,7 +368,7 @@ window.RailWalkStation = (() => {
     const len = station.length || 140;
     const unit = new THREE.Group();
     const escLen = Math.min(cfg.length || 8, 8.5);
-    const steelMat = new THREE.MeshStandardMaterial({ color: 0xb6c0c9, metalness: 0.65, roughness: 0.3 });
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0xb6c0c9, metalness: 0.65, roughness: 0.35 });
     const stepMat = new THREE.MeshStandardMaterial({ color: 0x38414a, roughness: 0.7 });
     const railMat = new THREE.MeshStandardMaterial({ color: 0x1d2329, roughness: 0.4 });
 
@@ -418,30 +438,6 @@ window.RailWalkStation = (() => {
       const bed = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.2, len + 50), trackMat);
       bed.position.set(x, -1.15, 0);
       group.add(bed);
-    });
-  }
-    function addFloorAndYellowLine(group, station) {
-    const len = station.length || 140;
-    const width = station.width || 12;
-    const floorTex = createTileTexture(
-      station.floorColor || "#ebe6dc",
-      station.tileLineColor || "#c9c2b6",
-      10,
-      Math.max(20, Math.round(len / 2.2))
-    );
-
-    const floor = new THREE.Mesh(
-      new THREE.BoxGeometry(width, 0.4, len),
-      new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.72 })
-    );
-    floor.position.set(0, -0.2, 0);
-    group.add(floor);
-
-    const yellowMat = new THREE.MeshBasicMaterial({ color: 0xf4c430 });
-    [-width / 2 + 0.7, width / 2 - 0.7].forEach(x => {
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.03, len - 2), yellowMat);
-      strip.position.set(x, 0.02, 0);
-      group.add(strip);
     });
   }
 
