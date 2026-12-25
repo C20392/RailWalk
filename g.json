@@ -31,12 +31,12 @@
       "benches": [
         { "x": -2.3, "z": -22, "length": 3.6 },
         { "x": -2.3, "z": 6, "length": 3.6 }
-      ]
+      ],
       "directions": {
-  "songshan": { "label": "往松山", "nextStation": "ximen"},
-  "xindian": { "label": "往新店", "nextStation": null }
-}
-    },    
+        "songshan": { "label": "往松山", "nextStation": "ximen" },
+        "xindian": { "label": "往新店", "nextStation": null }
+      }
+    },
     {
       "id": "ximen",
       "code": "G12",
@@ -64,10 +64,10 @@
       ],
       "benches": [
         { "x": -2.4, "z": 0, "length": 3.4 }
-      ]
+      ],
       "directions": {
-  "songshan": { "label": "往松山", "nextStation": null },
-  "xindian": { "label": "往新店", "nextStation": "xiaonanmen" }
+        "songshan": { "label": "往松山", "nextStation": null },
+        "xindian": { "label": "往新店", "nextStation": "xiaonanmen" }
       }
     }
   ]
