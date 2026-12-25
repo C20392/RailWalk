@@ -18,31 +18,35 @@
   let stationsById = {};
   let currentStation = null;
   let stationGroup = null;
-  let cabinGroup = null;
   let trainMesh = null;
+  let doorLeft = null;
+  let doorRight = null;
+  let doorOpenAmount = 0;
 
   let soundEnabled = true;
   let audioCtx = null;
 
+  const EYE_Y = 1.7;
   const player = {
-    pos: new THREE.Vector3(-1.8, 3.8, 22),
+    pos: new THREE.Vector3(-1.5, EYE_Y, 16),
     yaw: 0,
-    pitch: -0.22,
-    speed: 7.5
+    pitch: 0,
+    speed: 6.8
   };
 
-  // approaching | stopped | riding
+  // approaching | stopped | inside_riding
   let trainState = "approaching";
   let trainTimer = 0;
   let rideDuration = 5.5;
   let rideTargetId = null;
+  let cabinBounds = null;
 
   const joy = { active: false, pointerId: null, dx: 0, dy: 0, maxR: 34 };
   const look = { active: false, pointerId: null, lastX: 0, lastY: 0 };
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x4b5c6b);
-  scene.fog = new THREE.Fog(0x4b5c6b, 38, 135);
+  scene.background = new THREE.Color(0x3a4752);
+  scene.fog = new THREE.Fog(0x3a4752, 34, 125);
 
   const camera = new THREE.PerspectiveCamera(
     70,
@@ -57,10 +61,10 @@
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   container.appendChild(renderer.domElement);
 
-  const hemiLight = new THREE.HemisphereLight(0xfffaf0, 0x7c8a96, 1.35);
+  const hemiLight = new THREE.HemisphereLight(0xfffaf0, 0x6b7a86, 1.3);
   scene.add(hemiLight);
-  const dirLight = new THREE.DirectionalLight(0xfff7e6, 0.85);
-  dirLight.position.set(12, 24, 14);
+  const dirLight = new THREE.DirectionalLight(0xfff7e6, 0.8);
+  dirLight.position.set(10, 22, 12);
   scene.add(dirLight);
 
   function createTileTexture(baseHex, lineHex) {
@@ -101,7 +105,6 @@
     ctx.lineWidth = 4;
     ctx.strokeRect(8, 8, 496, 144);
 
-    // G + 站號徽章
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(24, 24, 78, 112);
     ctx.fillStyle = lineHex;
@@ -121,7 +124,32 @@
     return new THREE.CanvasTexture(canvas);
   }
 
-  function createLedTexture(targetName, lineHex) {
+  function createScreenTexture(stationName, targetName, lineHex) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 256;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#10202e";
+    ctx.fillRect(0, 0, 512, 256);
+
+    ctx.fillStyle = lineHex;
+    ctx.fillRect(0, 0, 512, 54);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 28px sans-serif";
+    ctx.fillText(`${stationName}  資訊顯示器`, 20, 36);
+
+    ctx.fillStyle = "#8ce99a";
+    ctx.font = "bold 36px sans-serif";
+    ctx.fillText(`往 ${targetName || "終點"}`, 24, 118);
+
+    ctx.fillStyle = "#dce8f2";
+    ctx.font = "24px sans-serif";
+    ctx.fillText("請於黃線後方候車・走入車廂即可搭車", 24, 178);
+
+    return new THREE.CanvasTexture(canvas);
+  }
+
+  function createCabinLedTexture(targetName, lineHex) {
     const canvas = document.createElement("canvas");
     canvas.width = 1024;
     canvas.height = 128;
@@ -140,7 +168,7 @@
     ctx.fillStyle = "#7dffb3";
     ctx.textAlign = "left";
     ctx.font = "bold 40px sans-serif";
-    ctx.fillText(`往 ${targetName}  NEXT`, 122, 66);
+    ctx.fillText(`NEXT：${targetName || "下一站"}`, 122, 66);
 
     return new THREE.CanvasTexture(canvas);
   }
@@ -203,136 +231,171 @@
     scene.remove(grp);
   }
 
-  function buildTrain(lineColor) {
-    const trainGroup = new THREE.Group();
+  function buildWalkableTrain(lineColor, targetName) {
+    const train = new THREE.Group();
     const steelMat = new THREE.MeshStandardMaterial({ color: 0xdce3ea, metalness: 0.55, roughness: 0.3 });
-    const darkFrontMat = new THREE.MeshStandardMaterial({ color: 0x1e2730, metalness: 0.3, roughness: 0.4 });
-    const blueStripeMat = new THREE.MeshStandardMaterial({ color: 0x1c64b8, roughness: 0.45 });
-    const winMat = new THREE.MeshBasicMaterial({ color: 0xfff5d6 });
-    const lampMat = new THREE.MeshBasicMaterial({ color: 0xffe4a3 });
-    const destMat = new THREE.MeshBasicMaterial({ color: lineColor });
+    const creamMat = new THREE.MeshStandardMaterial({ color: 0xf2eadb, roughness: 0.72 });
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0xc2c8ce, roughness: 0.75 });
+    const seatMat = new THREE.MeshStandardMaterial({ color: 0x4cc3e6, roughness: 0.5 });
+    const metalMat = new THREE.MeshStandardMaterial({ color: 0xd8e0e6, metalness: 0.7, roughness: 0.25 });
+    const blackWindowMat = new THREE.MeshBasicMaterial({ color: 0x07090c });
+    const blueBandMat = new THREE.MeshStandardMaterial({ color: 0x1c64b8, roughness: 0.45 });
+    const lineMat = new THREE.MeshBasicMaterial({ color: lineColor });
+    const lampMat = new THREE.MeshBasicMaterial({ color: 0xfffaf0 });
 
-    const body = new THREE.Mesh(new THREE.BoxGeometry(2.75, 2.55, 52), steelMat);
-    body.position.set(0, 1.4, 0);
-    const blueBand = new THREE.Mesh(new THREE.BoxGeometry(2.81, 0.42, 52), blueStripeMat);
-    blueBand.position.set(0, 1.15, 0);
-    trainGroup.add(body, blueBand);
+    const len = 36;
+    const width = 3.1;
+    const height = 2.6;
+    const doorZ = 0;
+    const doorHalfGap = 1.15;
 
-    for (let z = -22; z <= 22; z += 4.2) {
-      const win = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.62, 1.9), winMat);
-      win.position.set(0, 1.92, z);
-      trainGroup.add(win);
-    }
+    // 車廂地板與天花板
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(width, 0.14, len), floorMat);
+    floor.position.set(0, 0.07, 0);
+    const ceil = new THREE.Mesh(new THREE.BoxGeometry(width, 0.14, len), creamMat);
+    ceil.position.set(0, height, 0);
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.06, len - 4), lampMat);
+    lamp.position.set(0, height - 0.1, 0);
+    train.add(floor, ceil, lamp);
 
-    const nose = new THREE.Mesh(new THREE.BoxGeometry(2.68, 2.45, 1.4), darkFrontMat);
-    nose.position.set(0, 1.38, 26.5);
-    const destSign = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.28, 0.1), destMat);
-    destSign.position.set(0, 2.28, 27.22);
-    const lampL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.22, 0.1), lampMat);
-    lampL.position.set(-0.92, 0.9, 27.22);
-    const lampR = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.22, 0.1), lampMat);
-    lampR.position.set(0.92, 0.9, 27.22);
-    trainGroup.add(nose, destSign, lampL, lampR);
+    // 內側牆段（在車門處留出開口，可從月台走入）
+    const segLen = (len - doorHalfGap * 2) / 2;
+    [-1, 1].forEach(side => {
+      const zCenter = side * (doorHalfGap + segLen / 2);
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(0.12, height, segLen), creamMat);
+      wall.position.set(-width / 2 + 0.06, height / 2, zCenter);
+      train.add(wall);
 
-    return trainGroup;
+      // 黑色車窗（窗外全黑）
+      for (let wz = zCenter - segLen / 2 + 2.2; wz <= zCenter + segLen / 2 - 2.2; wz += 3.6) {
+        const win = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.85, 2.2), blackWindowMat);
+        win.position.set(-width / 2 + 0.04, 1.55, wz);
+        train.add(win);
+      }
+
+      // 淺藍座椅
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.48, segLen - 3.5), seatMat);
+      seat.position.set(-width / 2 + 0.38, 0.35, zCenter);
+      train.add(seat);
+
+      // 金屬扶手與吊環
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, height - 0.2, 8), metalMat);
+      pole.position.set(0.35, height / 2, zCenter);
+      train.add(pole);
+    });
+
+    // 外側車門側牆（除車門開口外，並加上黑色車窗）
+    [-1, 1].forEach(side => {
+      const zCenter = side * (doorHalfGap + segLen / 2);
+      const outerWall = new THREE.Mesh(new THREE.BoxGeometry(0.14, height, segLen), steelMat);
+      outerWall.position.set(width / 2 - 0.06, height / 2, zCenter);
+      const outerBlue = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.35, segLen), blueBandMat);
+      outerBlue.position.set(width / 2 - 0.06, 1.05, zCenter);
+      const outerWin = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.8, segLen - 2), blackWindowMat);
+      outerWin.position.set(width / 2 - 0.06, 1.75, zCenter);
+      train.add(outerWall, outerBlue, outerWin);
+    });
+
+    // 滑動車門扇（停靠時會向兩側開啟）
+    const doorMat = new THREE.MeshStandardMaterial({ color: 0xd0d8e0, metalness: 0.5, roughness: 0.35 });
+    const doorWinMat = new THREE.MeshBasicMaterial({ color: 0x0b0f14 });
+    doorLeft = new THREE.Group();
+    const dlMesh = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.15, 1.08), doorMat);
+    dlMesh.position.set(width / 2 - 0.06, 1.15, -0.56);
+    const dlWin = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.85, 0.56), doorWinMat);
+    dlWin.position.set(width / 2 - 0.06, 1.55, -0.56);
+    doorLeft.add(dlMesh, dlWin);
+
+    doorRight = new THREE.Group();
+    const drMesh = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.15, 1.08), doorMat);
+    drMesh.position.set(width / 2 - 0.06, 1.15, 0.56);
+    const drWin = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.85, 0.56), doorWinMat);
+    drWin.position.set(width / 2 - 0.06, 1.55, 0.56);
+    doorRight.add(drMesh, drWin);
+    train.add(doorLeft, doorRight);
+
+    // 車廂內部上方 LED 跑馬燈與綠線條
+    const ledTex = createCabinLedTexture(targetName, lineHex);
+    const ledPlane = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.32), new THREE.MeshBasicMaterial({ map: ledTex }));
+    ledPlane.position.set(-width / 2 + 0.14, 2.25, 0);
+    ledPlane.rotation.y = Math.PI / 2;
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, len - 2), lineMat);
+    stripe.position.set(-width / 2 + 0.12, 2.45, 0);
+    train.add(ledPlane, stripe);
+
+    // 前後端牆
+    [-1, 1].forEach(end => {
+      const endWall = new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.3), steelMat);
+      endWall.position.set(0, height / 2, end * (len / 2));
+      train.add(endWall);
+    });
+
+    return train;
   }
 
-  function buildEscalatorUnit(zPos) {
+  function buildEscalatorWithSign(zPos, boardTex) {
     const unit = new THREE.Group();
-    const stepMat = new THREE.MeshStandardMaterial({ color: 0x3a434c, roughness: 0.7 });
-    const railMat = new THREE.MeshStandardMaterial({ color: 0x1e242a, metalness: 0.35, roughness: 0.4 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0xc9d2da, roughness: 0.5 });
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0xb6c0c9, metalness: 0.65, roughness: 0.3 });
+    const stepMat = new THREE.MeshStandardMaterial({ color: 0x38414a, roughness: 0.7 });
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x1d2329, roughness: 0.4 });
 
-    // 兩道斜向扶梯（不封死成黑箱）
     [-1.15, 1.15].forEach(x => {
-      const slope = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.32, 12.5), stepMat);
-      slope.position.set(x, 1.45, 0);
+      const slope = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.3, 12), stepMat);
+      slope.position.set(x, 1.4, 0);
       slope.rotation.x = -0.34;
       unit.add(slope);
 
-      const handrail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 12.6), railMat);
-      handrail.position.set(x, 2.35, 0);
-      handrail.rotation.x = -0.34;
-      unit.add(handrail);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 12.2), railMat);
+      rail.position.set(x, 2.3, 0);
+      rail.rotation.x = -0.34;
+      unit.add(rail);
     });
 
-    const sideTrim = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.4, 11.5), trimMat);
-    sideTrim.position.set(0, 1.2, 0);
-    unit.add(sideTrim);
+    // 電扶梯側壁（附站名牌）
+    const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.5, 11.5), steelMat);
+    sideWall.position.set(0, 1.25, 0);
+    unit.add(sideWall);
+
+    const signGeo = new THREE.PlaneGeometry(3.2, 1.0);
+    const signMat = new THREE.MeshBasicMaterial({ map: boardTex });
+    const signR = new THREE.Mesh(signGeo, signMat);
+    signR.position.set(0.18, 1.45, 0);
+    signR.rotation.y = Math.PI / 2;
+    const signL = new THREE.Mesh(signGeo, signMat);
+    signL.position.set(-0.18, 1.45, 0);
+    signL.rotation.y = -Math.PI / 2;
+    unit.add(signR, signL);
 
     unit.position.set(0, 0, zPos);
     return unit;
   }
 
-  function buildCabinInterior(targetName, lineHex) {
-    disposeGroup(cabinGroup);
-    const grp = new THREE.Group();
-
-    const creamMat = new THREE.MeshStandardMaterial({ color: 0xf0e7d5, roughness: 0.75 });
-    const floorMat = new THREE.MeshStandardMaterial({ color: 0x9aa4ad, roughness: 0.8 });
-    const metalMat = new THREE.MeshStandardMaterial({ color: 0xd8e0e6, metalness: 0.7, roughness: 0.25 });
-    const lineMat = new THREE.MeshBasicMaterial({ color: lineHex });
-    const lightMat = new THREE.MeshBasicMaterial({ color: 0xfffaf0 });
-
-    const floor = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.1, 16), floorMat);
-    floor.position.set(0, 0, 0);
-    const ceil = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.1, 16), creamMat);
-    ceil.position.set(0, 2.65, 0);
-    const wallL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.65, 16), creamMat);
-    wallL.position.set(-1.55, 1.32, 0);
-    const wallR = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.65, 16), creamMat);
-    wallR.position.set(1.55, 1.32, 0);
-    grp.add(floor, ceil, wallL, wallR);
-
-    // 燈槽與路線色帶
-    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.06, 14), lightMat);
-    lamp.position.set(0, 2.56, 0);
-    const stripeL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.1, 14), lineMat);
-    stripeL.position.set(-1.48, 2.28, 0);
-    const stripeR = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.1, 14), lineMat);
-    stripeR.position.set(1.48, 2.28, 0);
-    grp.add(lamp, stripeL, stripeR);
-
-    // 上方 LED 跑馬燈
-    const ledTex = createLedTexture(targetName, lineHex);
-    const ledMat = new THREE.MeshBasicMaterial({ map: ledTex });
-    const ledPlane = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.34), ledMat);
-    ledPlane.position.set(0, 2.25, -4.5);
-    grp.add(ledPlane);
-
-    // 金屬吊環與立柱扶手
-    for (let z = -5; z <= 4; z += 3) {
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.5, 10), metalMat);
-      pole.position.set(0, 1.25, z);
-      const strap = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.025, 8, 16), metalMat);
-      strap.position.set(0.42, 1.98, z);
-      grp.add(pole, strap);
-    }
-
-    grp.position.set(0, 80, 0);
-    cabinGroup = grp;
-    scene.add(grp);
-  }
-
   function buildStation(station) {
     disposeGroup(stationGroup);
-    disposeGroup(cabinGroup);
-    cabinGroup = null;
     currentStation = station;
+    cabinBounds = null;
+    doorLeft = null;
+    doorRight = null;
+    doorOpenAmount = 0;
 
     const group = new THREE.Group();
     const len = station.length || 140;
     const width = station.width || 12;
-    const height = station.height || 5.6;
+    const height = station.height || 5.2;
     const lineHex = lineData.lineColor || "#008659";
     const lineColor = new THREE.Color(lineHex);
+    const targetName = stationsById[station.nextStation || station.prevStation]?.name || "終點";
 
+    // 月台地面
     const floorTex = createTileTexture("#ebe6dc", "#c9c2b6");
-    const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.72 });
-    const floor = new THREE.Mesh(new THREE.BoxGeometry(width, 0.4, len), floorMat);
+    const floor = new THREE.Mesh(
+      new THREE.BoxGeometry(width, 0.4, len),
+      new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.72 })
+    );
     floor.position.set(0, -0.2, 0);
     group.add(floor);
 
+    // 黃色警戒線
     const yellowMat = new THREE.MeshBasicMaterial({ color: 0xf4c430 });
     [-width / 2 + 0.7, width / 2 - 0.7].forEach(x => {
       const strip = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.03, len - 2), yellowMat);
@@ -340,91 +403,109 @@
       group.add(strip);
     });
 
-    // 半高式月台門 + 米黃色飾板
-    const apgFrameMat = new THREE.MeshStandardMaterial({ color: 0xa6b2bd, metalness: 0.45, roughness: 0.4 });
-    const creamPanelMat = new THREE.MeshStandardMaterial({ color: 0xeadcc0, roughness: 0.7 });
+    // 半高月台門 + 米黃飾板
+    const apgMat = new THREE.MeshStandardMaterial({ color: 0xa6b2bd, metalness: 0.45, roughness: 0.4 });
+    const creamMat = new THREE.MeshStandardMaterial({ color: 0xeadcc0, roughness: 0.7 });
     [-width / 2 + 0.18, width / 2 - 0.18].forEach(x => {
-      const apgWall = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.32, len - 4), apgFrameMat);
-      apgWall.position.set(x, 0.66, 0);
-      const creamBand = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.8, len - 4), creamPanelMat);
-      creamBand.position.set(x, 3.45, 0);
-      group.add(apgWall, creamBand);
+      const apg = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.32, len - 4), apgMat);
+      apg.position.set(x, 0.66, 0);
+      const cream = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.78, len - 4), creamMat);
+      cream.position.set(x, 3.35, 0);
+      group.add(apg, cream);
     });
 
-    // 站名牌：沿月台牆面與扶梯兩側重複分佈
+    // 站名牌貼圖
     const codeNum = (station.code || "").replace(/^[A-Z]+/, "") || "11";
     const boardTex = createStationBoardTexture(station.name, station.id.toUpperCase(), codeNum, lineHex);
     const boardMat = new THREE.MeshBasicMaterial({ map: boardTex });
-    const boardGeo = new THREE.PlaneGeometry(3.4, 1.05);
-
-    for (let z = -len / 2 + 18; z <= len / 2 - 18; z += 26) {
+    const boardGeo = new THREE.PlaneGeometry(3.2, 1.0);
+    for (let z = -len / 2 + 18; z <= len / 2 - 18; z += 28) {
       const bR = new THREE.Mesh(boardGeo, boardMat);
-      bR.position.set(width / 2 - 0.42, 3.45, z);
+      bR.position.set(width / 2 - 0.42, 3.35, z);
       bR.rotation.y = -Math.PI / 2;
-
       const bL = new THREE.Mesh(boardGeo, boardMat);
-      bL.position.set(-width / 2 + 0.42, 3.45, z);
+      bL.position.set(-width / 2 + 0.42, 3.35, z);
       bL.rotation.y = Math.PI / 2;
-
       group.add(bR, bL);
     }
 
-    // 挑高大堂天花板與燈排
-    const ceilMat = new THREE.MeshStandardMaterial({ color: 0x7b8996, roughness: 0.85 });
-    const ceil = new THREE.Mesh(new THREE.BoxGeometry(width + 12, 0.35, len + 20), ceilMat);
-    ceil.position.set(0, height + 1.4, 0);
+    // 月台資訊螢幕（對齊參考圖）
+    const screenTex = createScreenTexture(station.name, targetName, lineHex);
+    const screenMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.2, 2.0),
+      new THREE.MeshBasicMaterial({ map: screenTex })
+    );
+    screenMesh.position.set(width / 2 - 0.45, 2.35, -14);
+    screenMesh.rotation.y = -Math.PI / 2;
+    group.add(screenMesh);
+
+    // 月台長椅
+    const benchMat = new THREE.MeshStandardMaterial({ color: 0xe6d69c, roughness: 0.6 });
+    [-22, 6].forEach(z => {
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.48, 3.6), benchMat);
+      seat.position.set(-2.3, 0.24, z);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.65, 3.6), benchMat);
+      back.position.set(-2.78, 0.65, z);
+      group.add(seat, back);
+    });
+
+    // 電扶梯（側邊有站名牌）
+    group.add(buildEscalatorWithSign(-14, boardTex));
+
+    // 天花板與燈排
+    const ceil = new THREE.Mesh(
+      new THREE.BoxGeometry(width + 12, 0.35, len + 20),
+      new THREE.MeshStandardMaterial({ color: 0x6f7d8a, roughness: 0.85 })
+    );
+    ceil.position.set(0, height, 0);
     group.add(ceil);
 
     const lampMat = new THREE.MeshBasicMaterial({ color: 0xfffaf0 });
     for (let z = -len / 2 + 10; z <= len / 2 - 10; z += 12) {
       const lamp = new THREE.Mesh(new THREE.BoxGeometry(width - 2, 0.12, 0.7), lampMat);
-      lamp.position.set(0, height + 1.15, z);
+      lamp.position.set(0, height - 0.22, z);
       group.add(lamp);
     }
 
-    // 雙向電扶梯（取代黑箱）
-    group.add(buildEscalatorUnit(-16));
-
-    // 軌道與列車
-    const trackMat = new THREE.MeshStandardMaterial({ color: 0x2c353f, roughness: 0.95 });
+    // 軌道
+    const trackMat = new THREE.MeshStandardMaterial({ color: 0x242c34, roughness: 0.95 });
     [-width / 2 - 2.7, width / 2 + 2.7].forEach(x => {
       const bed = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.2, len + 50), trackMat);
       bed.position.set(x, -1.15, 0);
       group.add(bed);
     });
 
-    const trainGroup = buildTrain(lineColor);
-    trainGroup.position.set(width / 2 + 2.7, -1.05, -len * 0.75);
+    // 可走入的車廂
+    const trainGroup = buildWalkableTrain(lineColor, targetName);
+    trainGroup.position.set(width / 2 + 2.6, -1.05, -len * 0.75);
     group.add(trainGroup);
 
     stationGroup = group;
     trainMesh = trainGroup;
     scene.add(group);
 
-    // 起始視角：大堂俯瞰月台方向
-    player.pos.set(-1.8, 3.8, 22);
+    // 地面行走起點
+    player.pos.set(-1.5, EYE_Y, 16);
     player.yaw = 0;
-    player.pitch = -0.22;
+    player.pitch = 0;
 
     stationNameEl.textContent = `${station.name} ${station.code}`;
     lineDotEl.style.background = lineHex;
     trainState = "approaching";
     trainTimer = 0;
+    rideTargetId = station.nextStation || station.prevStation || null;
     updateActionHint();
   }
 
   function updateActionHint() {
     if (!currentStation) return;
-    const targetId = currentStation.nextStation || currentStation.prevStation;
-
-    if (trainState === "stopped" && targetId) {
-      const target = stationsById[targetId];
-      actionBtn.textContent = `搭車前往 ${target ? target.name : targetId}`;
-      rideTargetId = targetId;
-      actionHint.classList.remove("hidden");
-    } else if (trainState === "riding") {
+    if (trainState === "stopped" && rideTargetId) {
       const target = stationsById[rideTargetId];
-      actionBtn.textContent = `車廂行駛前往 ${target ? target.name : ""}…`;
+      actionBtn.textContent = `車門已開・走入車廂前往 ${target ? target.name : rideTargetId}`;
+      actionHint.classList.remove("hidden");
+    } else if (trainState === "inside_riding") {
+      const target = stationsById[rideTargetId];
+      actionBtn.textContent = `行駛前往 ${target ? target.name : ""}…`;
       actionHint.classList.remove("hidden");
     } else {
       actionHint.classList.add("hidden");
@@ -460,18 +541,12 @@
     if (soundEnabled) ensureAudio();
   });
 
+  // 提示按鈕僅作引導定位，不強制瞬移上車
   actionBtn.addEventListener("click", () => {
-    if (trainState !== "stopped" || !rideTargetId) return;
-    const target = stationsById[rideTargetId];
-    trainState = "riding";
-    trainTimer = 0;
-    rideDuration = 5.5;
-    buildCabinInterior(target ? target.name : rideTargetId, lineData.lineColor || "#008659");
-    player.pos.set(0, 81.65, 2.5);
-    player.yaw = 0;
-    player.pitch = 0;
-    trainStatusEl.textContent = `車廂行駛前往 ${target ? target.name : ""}…`;
-    updateActionHint();
+    if (trainState !== "stopped" || !trainMesh) return;
+    const targetX = trainMesh.position.x - 0.6;
+    const targetZ = trainMesh.position.z;
+    player.yaw = Math.atan2(-(targetX - player.pos.x), -(targetZ - player.pos.z));
   });
 
   joystickZone.addEventListener("pointerdown", e => {
@@ -554,6 +629,7 @@
       const halfL = len / 2 - 2;
 
       if (trainState === "approaching") {
+        doorOpenAmount = Math.max(0, doorOpenAmount - dt * 2);
         trainMesh.position.z += dt * 32;
         trainStatusEl.textContent = "列車進站中…";
         if (trainMesh.position.z >= -24 && !melodyPlayedForStop) {
@@ -563,23 +639,37 @@
         if (trainMesh.position.z >= 0) {
           trainMesh.position.z = 0;
           trainState = "stopped";
-          trainStatusEl.textContent = "列車已停靠";
+          trainTimer = 0;
+          trainStatusEl.textContent = "列車已停靠（可走入車廂）";
           updateActionHint();
         }
       } else if (trainState === "stopped") {
+        doorOpenAmount = Math.min(1, doorOpenAmount + dt * 1.8);
         trainTimer += dt;
-        if (trainTimer > 28) {
+
+        // 偵測玩家是否自己走進車廂
+        const tx = trainMesh.position.x;
+        const tz = trainMesh.position.z;
+        if (player.pos.x > tx - 1.15 && Math.abs(player.pos.z - tz) < 1.1 && rideTargetId) {
+          trainState = "inside_riding";
+          trainTimer = 0;
+          rideDuration = 5.5;
+          cabinBounds = { minX: tx - 1.25, maxX: tx + 1.25, minZ: tz - 15.5, maxZ: tz + 15.5 };
+          trainStatusEl.textContent = `已進入車廂・前往 ${stationsById[rideTargetId]?.name || ""}…`;
+          updateActionHint();
+        } else if (trainTimer > 45) {
           melodyPlayedForStop = false;
           trainMesh.position.z = -len * 0.75;
           trainState = "approaching";
           trainTimer = 0;
           updateActionHint();
         }
-      } else if (trainState === "riding") {
+      } else if (trainState === "inside_riding") {
+        doorOpenAmount = Math.max(0, doorOpenAmount - dt * 2.5);
         trainTimer += dt;
-        // 車廂內微幅晃動感
-        player.pos.x = Math.sin(now * 0.009) * 0.06;
-        player.pos.y = 81.65 + Math.cos(now * 0.014) * 0.025;
+        const sway = Math.sin(now * 0.01) * 0.025;
+        player.pos.x = Math.max(cabinBounds.minX, Math.min(cabinBounds.maxX, player.pos.x + sway));
+        player.pos.y = EYE_Y + Math.cos(now * 0.015) * 0.02;
         if (trainTimer >= rideDuration) {
           const nextSt = stationsById[rideTargetId];
           rideTargetId = null;
@@ -588,14 +678,27 @@
         }
       }
 
-      if (trainState !== "riding" && (Math.abs(joy.dx) > 0.04 || Math.abs(joy.dy) > 0.04)) {
+      if (doorLeft && doorRight) {
+        doorLeft.position.z = -doorOpenAmount * 0.95;
+        doorRight.position.z = doorOpenAmount * 0.95;
+      }
+
+      if (Math.abs(joy.dx) > 0.04 || Math.abs(joy.dy) > 0.04) {
         const forward = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
         const right = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
         player.pos.addScaledVector(forward, -joy.dy * player.speed * dt);
         player.pos.addScaledVector(right, joy.dx * player.speed * dt);
-        player.pos.x = Math.max(-halfW, Math.min(halfW, player.pos.x));
-        player.pos.z = Math.max(-halfL, Math.min(halfL, player.pos.z));
-        player.pos.y = Math.max(1.7, Math.min(4.2, player.pos.y));
+
+        if (trainState === "inside_riding" && cabinBounds) {
+          player.pos.x = Math.max(cabinBounds.minX, Math.min(cabinBounds.maxX, player.pos.x));
+          player.pos.z = Math.max(cabinBounds.minZ, Math.min(cabinBounds.maxZ, player.pos.z));
+        } else {
+          const canEnterDoor = trainState === "stopped" && Math.abs(player.pos.z - trainMesh.position.z) < 1.1;
+          const maxX = canEnterDoor ? trainMesh.position.x + 1.0 : halfW;
+          player.pos.x = Math.max(-halfW, Math.min(maxX, player.pos.x));
+          player.pos.z = Math.max(-halfL, Math.min(halfL, player.pos.z));
+        }
+        player.pos.y = EYE_Y;
       }
 
       camera.position.copy(player.pos);
