@@ -109,49 +109,77 @@ window.RailWalkStation = (() => {
     return new THREE.CanvasTexture(canvas);
   }
 
+    function cleanDestText(targetName) {
+    return String(targetName || "終點").replace(/^往\s*/, "").trim() || "終點";
+  }
+
   function createRouteMapTexture(station, targetName, lineHex) {
     const canvas = document.createElement("canvas");
-    canvas.width = 640;
-    canvas.height = 140;
+    canvas.width = 1280;
+    canvas.height = 280;
     const ctx = canvas.getContext("2d");
 
-    ctx.fillStyle = "#f7f9fb";
-    ctx.fillRect(0, 0, 640, 140);
-    ctx.fillStyle = lineHex;
-    ctx.fillRect(0, 0, 640, 26);
+    ctx.fillStyle = "#f4f6f5";
+    ctx.fillRect(0, 0, 1280, 280);
 
-    const stops = ["西門", "小南門", "中正紀念堂", "古亭", "公館", "新店"];
-    const startX = 68;
-    const gap = 100;
+    // 頂部綠線包邊
+    ctx.fillStyle = lineHex;
+    ctx.fillRect(0, 0, 1280, 28);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 18px sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(`G 松山新店線・往 ${cleanDestText(targetName)}`, 24, 20);
+
+    const stops = [
+      { code: "G01", name: "新店" },
+      { code: "G03", name: "七張" },
+      { code: "G04", name: "大坪林" },
+      { code: "G07", name: "公館" },
+      { code: "G09", name: "古亭" },
+      { code: "G10", name: "中正紀念堂" },
+      { code: "G11", name: "小南門" },
+      { code: "G12", name: "西門" },
+      { code: "G13", name: "北門" },
+      { code: "G14", name: "中山" },
+      { code: "G19", name: "松山" }
+    ];
+
+    const startX = 64;
+    const endX = 1216;
+    const lineY = 148;
+    const gap = (endX - startX) / (stops.length - 1);
 
     ctx.strokeStyle = lineHex;
-    ctx.lineWidth = 8;
+    ctx.lineWidth = 10;
     ctx.beginPath();
-    ctx.moveTo(startX, 74);
-    ctx.lineTo(startX + gap * (stops.length - 1), 74);
+    ctx.moveTo(startX, lineY);
+    ctx.lineTo(endX, lineY);
     ctx.stroke();
 
-    stops.forEach((name, idx) => {
+    stops.forEach((st, idx) => {
       const x = startX + idx * gap;
-      const isCurrent = name === station.name;
+      const isCurrent = st.name === station.name || st.code === station.code;
+
       ctx.fillStyle = isCurrent ? "#d9480f" : "#ffffff";
-      ctx.beginPath();
-      ctx.arc(x, 74, isCurrent ? 12 : 8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.lineWidth = 3;
       ctx.strokeStyle = lineHex;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(x, lineY, isCurrent ? 14 : 9, 0, Math.PI * 2);
+      ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = "#1e293b";
+      ctx.fillStyle = "#1f2937";
       ctx.font = isCurrent ? "bold 18px sans-serif" : "15px sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(name, x, 114);
-    });
+      ctx.fillText(st.code, x, lineY - 26);
 
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 16px sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillText(`路線圖・往 ${targetName || "終點"}`, 16, 18);
+      ctx.save();
+      ctx.translate(x, lineY + 26);
+      ctx.rotate(-0.45);
+      ctx.textAlign = "right";
+      ctx.fillText(st.name, 0, 0);
+      ctx.restore();
+    });
 
     return new THREE.CanvasTexture(canvas);
   }
@@ -175,7 +203,7 @@ window.RailWalkStation = (() => {
 
     ctx.fillStyle = "#7dffb3";
     ctx.font = "bold 46px sans-serif";
-    ctx.fillText(`往 ${targetName || "終點"}`, 256, 134);
+    ctx.fillText(`往 ${cleanDestText(targetName)}`, 256, 134);
 
     ctx.fillStyle = "#cbd5e1";
     ctx.font = "22px sans-serif";
@@ -184,45 +212,23 @@ window.RailWalkStation = (() => {
     return new THREE.CanvasTexture(canvas);
   }
 
-  function addFloorAndYellowLine(group, station) {
-    const len = station.length || 140;
-    const width = station.width || 12;
-    const floorTex = createTileTexture(
-      station.floorColor || "#ebe6dc",
-      station.tileLineColor || "#c9c2b6",
-      10,
-      Math.max(20, Math.round(len / 2.2))
-    );
-
-    const floor = new THREE.Mesh(
-      new THREE.BoxGeometry(width, 0.4, len),
-      new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.72 })
-    );
-    floor.position.set(0, -0.2, 0);
-    group.add(floor);
-
-    const yellowMat = new THREE.MeshBasicMaterial({ color: 0xf4c430 });
-    [-width / 2 + 0.7, width / 2 - 0.7].forEach(x => {
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.03, len - 2), yellowMat);
-      strip.position.set(x, 0.02, 0);
-      group.add(strip);
-    });
-  }
-
   function addApgWithDetails(group, station, lineHex, targetName) {
     const len = station.length || 140;
     const width = station.width || 12;
-    const apgMat = new THREE.MeshStandardMaterial({ color: 0xa6b2bd, metalness: 0.45, roughness: 0.4 });
+    const apgMat = new THREE.MeshStandardMaterial({ color: 0x9aa6b2, metalness: 0.55, roughness: 0.35 });
     const glassMat = new THREE.MeshStandardMaterial({
-      color: 0xcfe6f2,
+      color: 0x26323c,
+      metalness: 0.35,
       transparent: true,
-      opacity: 0.24,
-      roughness: 0.15
+      opacity: 0.55,
+      roughness: 0.18
     });
     const wallMat = new THREE.MeshStandardMaterial({
       color: new THREE.Color(station.wallColor || "#eadcc0"),
-      roughness: 0.7
+      roughness: 0.72
     });
+    const trimMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(lineHex) });
+
     const routeTex = createRouteMapTexture(station, targetName, lineHex);
     const warnTex = createWarningTexture();
     const carBadges = [1, 2, 3, 4].map(n => createCarBadgeTexture(n, lineHex));
@@ -238,30 +244,48 @@ window.RailWalkStation = (() => {
 
       let carIdx = 0;
       for (let z = -len / 2 + 12; z <= len / 2 - 12; z += 14) {
-        const frame = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.38, 12.6), apgMat);
-        frame.position.set(x, 0.69, z);
-        const glass = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.56, 11.4), glassMat);
-        glass.position.set(x, 1.08, z);
-        group.add(frame, glass);
+        // 矮框＋深色玻璃門扇＋垂直分隔柱
+        const baseRail = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.24, 12.8), apgMat);
+        baseRail.position.set(x, 0.12, z);
+        const topTrim = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.1, 12.8), trimMat);
+        topTrim.position.set(x, 1.38, z);
+        const glass = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.16, 12.4), glassMat);
+        glass.position.set(x, 0.8, z);
+        group.add(baseRail, topTrim, glass);
 
-        const warn = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.52), new THREE.MeshBasicMaterial({ map: warnTex }));
-        warn.position.set(faceX, 1.36, z - 4.4);
+        for (let pz = -5.4; pz <= 5.4; pz += 2.7) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.24, 0.14), apgMat);
+          post.position.set(x, 0.76, z + pz);
+          group.add(post);
+        }
+
+        // 黃色警示貼紙
+        const warn = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.35, 0.42),
+          new THREE.MeshBasicMaterial({ map: warnTex })
+        );
+        warn.position.set(faceX, 1.18, z - 4.7);
         warn.rotation.y = rotY;
         group.add(warn);
 
+        // 縮小並對齊的車廂編號徽章
         const badgeTex = carBadges[carIdx % carBadges.length];
         carIdx += 1;
-        const badge = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 0.62), new THREE.MeshBasicMaterial({ map: badgeTex }));
-        badge.position.set(faceX, 1.36, z + 4.4);
+        const badge = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.72, 0.46),
+          new THREE.MeshBasicMaterial({ map: badgeTex })
+        );
+        badge.position.set(faceX, 1.18, z + 4.7);
         badge.rotation.y = rotY;
         group.add(badge);
 
+        // 橫幅路線圖面板（貼在門楣上方）
         if (carIdx % 2 === 1) {
           const mapPlane = new THREE.Mesh(
-            new THREE.PlaneGeometry(3.4, 0.68),
+            new THREE.PlaneGeometry(4.8, 0.96),
             new THREE.MeshBasicMaterial({ map: routeTex })
           );
-          mapPlane.position.set(faceX, 1.38, z);
+          mapPlane.position.set(faceX, 1.56, z);
           mapPlane.rotation.y = rotY;
           group.add(mapPlane);
         }
