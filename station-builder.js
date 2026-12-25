@@ -420,6 +420,30 @@ window.RailWalkStation = (() => {
       group.add(bed);
     });
   }
+    function addFloorAndYellowLine(group, station) {
+    const len = station.length || 140;
+    const width = station.width || 12;
+    const floorTex = createTileTexture(
+      station.floorColor || "#ebe6dc",
+      station.tileLineColor || "#c9c2b6",
+      10,
+      Math.max(20, Math.round(len / 2.2))
+    );
+
+    const floor = new THREE.Mesh(
+      new THREE.BoxGeometry(width, 0.4, len),
+      new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.72 })
+    );
+    floor.position.set(0, -0.2, 0);
+    group.add(floor);
+
+    const yellowMat = new THREE.MeshBasicMaterial({ color: 0xf4c430 });
+    [-width / 2 + 0.7, width / 2 - 0.7].forEach(x => {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.03, len - 2), yellowMat);
+      strip.position.set(x, 0.02, 0);
+      group.add(strip);
+    });
+  }
 
   function buildStation(opts) {
     const { station, lineHex, targetName } = opts;
