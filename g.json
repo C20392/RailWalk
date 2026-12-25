@@ -1,5 +1,4 @@
 {
-  "city": "taipei",
   "lineCode": "G",
   "lineName": "松山新店線",
   "lineColor": "#008659",
@@ -8,47 +7,59 @@
     {
       "id": "xiaonanmen",
       "code": "G11",
-      "name": "小南門站",
-      "platformType": "island",
+      "name": "小南門",
+      "enName": "Xiaonanmen",
+      "directionLabel": "松山 Songshan",
+      "preset": "apg_escalator",
+      "doorType": "apg",
       "length": 140,
       "width": 12,
-      "height": 4.2,
-      "wallColor": "#e9efe8",
-      "pillarColor": "#008659",
-      "floorColor": "#d7dce0",
-      "signColor": "#008659",
-      "nextStation": "ximen",
+      "height": 5.2,
+      "floorColor": "#ebe6dc",
+      "tileLineColor": "#c9c2b6",
+      "wallColor": "#eadcc0",
+      "travelTimeSec": 16,
       "prevStation": null,
-      "travelTimeSec": 18,
-      "exits": [
-        "出口 1 小南門",
-        "出口 2 南門國中",
-        "出口 3 博愛路",
-        "出口 4 國史館"
+      "nextStation": "ximen",
+      "spawn": { "x": -1.5, "z": 16, "yaw": 0, "pitch": 0 },
+      "escalators": [
+        { "z": -14, "hasBoard": true, "length": 12 }
+      ],
+      "screens": [
+        { "xSide": 1, "y": 2.35, "z": -14, "width": 4.2, "height": 2.0 }
+      ],
+      "benches": [
+        { "x": -2.3, "z": -22, "length": 3.6 },
+        { "x": -2.3, "z": 6, "length": 3.6 }
       ]
-    },
+    },    
     {
       "id": "ximen",
       "code": "G12",
-      "name": "西門站",
-      "platformType": "stacked_island",
+      "name": "西門",
+      "enName": "Ximen",
+      "directionLabel": "新店 Xindian",
+      "preset": "stacked_apg",
+      "doorType": "apg",
       "length": 150,
-      "width": 14,
-      "height": 4.5,
-      "wallColor": "#f0f2f5",
-      "pillarColor": "#008659",
-      "floorColor": "#cfd6dc",
-      "signColor": "#008659",
-      "nextStation": null,
-      "prevStation": "xiaonanmen",
+      "width": 12.6,
+      "height": 5.0,
+      "floorColor": "#e7e4de",
+      "tileLineColor": "#c5bfb6",
+      "wallColor": "#cfd6dd",
       "travelTimeSec": 18,
-      "exits": [
-        "出口 1 紅樓",
-        "出口 2 西門市場",
-        "出口 3 內江街",
-        "出口 4 衡陽路",
-        "出口 5 中華路",
-        "出口 6 漢中街"
+      "prevStation": "xiaonanmen",
+      "nextStation": null,
+      "spawn": { "x": -1.2, "z": 18, "yaw": 0, "pitch": 0 },
+      "escalators": [
+        { "z": -24, "hasBoard": false, "length": 10 },
+        { "z": 24, "hasBoard": false, "length": 10 }
+      ],
+      "screens": [
+        { "xSide": 1, "y": 2.5, "z": -6, "width": 4.0, "height": 1.8 }
+      ],
+      "benches": [
+        { "x": -2.4, "z": 0, "length": 3.4 }
       ]
     }
   ]
