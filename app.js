@@ -415,7 +415,8 @@
       buildStation(data.stations[0]);
       requestAnimationFrame(animate);
     })
-    .catch(err => {
-      trainStatusEl.textContent = `載入失敗：${err.message}`;
+        .catch(err => {
+      console.error(err);
+      trainStatusEl.textContent = `載入失敗：${err.name} - ${err.message}`;
     });
 })();
