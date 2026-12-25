@@ -1,6 +1,6 @@
 (() => {
   const DATA_URL = "g.json";
-  const EYE_Y = 1.7;
+  const EYE_Y = 1.62;
 
   const container = document.getElementById("canvas-container");
   const stationNameEl = document.getElementById("station-name");
@@ -18,6 +18,7 @@
   let lineData = null;
   let stationsById = {};
   let currentStation = null;
+  let currentDirection = "xindian";
   let stationGroup = null;
   let trainCabin = null;
   let trainMesh = null;
@@ -32,7 +33,6 @@
     speed: 6.8
   };
 
-  // approaching | stopped | inside_riding
   let trainState = "approaching";
   let trainTimer = 0;
   let rideDuration = 5.5;
@@ -48,12 +48,7 @@
   scene.background = new THREE.Color(0x3a4752);
   scene.fog = new THREE.Fog(0x3a4752, 34, 125);
 
-  const camera = new THREE.PerspectiveCamera(
-    70,
-    window.innerWidth / window.innerHeight,
-    0.1,
-    200
-  );
+  const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 200);
   camera.rotation.order = "YXZ";
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
@@ -65,6 +60,15 @@
   const dirLight = new THREE.DirectionalLight(0xfff7e6, 0.8);
   dirLight.position.set(10, 22, 12);
   scene.add(dirLight);
+
+  function resolveDirection(station) {
+    const dirs = station.directions || {};
+    const cfg = dirs[currentDirection] || dirs.xindian || dirs.songshan || null;
+    const targetId = cfg && Object.prototype.hasOwnProperty.call(cfg, "nextStation")
+      ? cfg.nextStation
+      : (station.nextStation || station.prevStation || null);
+    return { cfg, targetId };
+  }
 
   function ensureAudio() {
     if (!soundEnabled) return null;
@@ -81,7 +85,6 @@
   function playArrivalMelody(melodyId) {
     const ctx = ensureAudio();
     if (!ctx) return;
-
     const notes = melodyId === "taipei_g"
       ? [
           { f: 659.25, t: 0.0, d: 0.16 },
@@ -95,7 +98,6 @@
           { f: 659.25, t: 0.2, d: 0.18 },
           { f: 783.99, t: 0.4, d: 0.3 }
         ];
-
     const now = ctx.currentTime;
     notes.forEach(n => {
       const osc = ctx.createOscillator();
@@ -142,7 +144,6 @@
     if (!window.RailWalkStation || !window.RailWalkCabin) {
       throw new Error("缺少 station-builder.js 或 train-cabin.js");
     }
-
     disposeGroup(stationGroup);
     currentStation = station;
     cabinBounds = null;
@@ -150,15 +151,10 @@
     melodyPlayedForStop = false;
 
     const lineHex = lineData.lineColor || "#008659";
-    const targetId = station.nextStation || station.prevStation || null;
-    const targetName = stationsById[targetId]?.name || "終點";
+    const { cfg: dirCfg, targetId } = resolveDirection(station);
+    const targetName = stationsById[targetId]?.name || dirCfg?.label || "終點";
 
-    const group = window.RailWalkStation.buildStation({
-      station,
-      lineHex,
-      targetName
-    });
-
+    const group = window.RailWalkStation.buildStation({ station, lineHex, targetName });
     const width = station.width || 12;
     const len = station.length || 140;
     const cabin = window.RailWalkCabin.createTrain({
@@ -166,7 +162,7 @@
       lineHex,
       targetName
     });
-    cabin.mesh.position.set(width / 2 + 2.6, -1.05, -len * 0.75);
+    cabin.mesh.position.set(width / 2 + 1.9, -1.05, -len * 0.75);
     group.add(cabin.mesh);
 
     stationGroup = group;
@@ -203,7 +199,6 @@
       });
       return;
     }
-
     const section = sideMenu.querySelector(".menu-section");
     if (!section) return;
     lineData.stations.forEach(st => {
@@ -301,6 +296,19 @@
   renderer.domElement.addEventListener("pointerup", endLook);
   renderer.domElement.addEventListener("pointercancel", endLook);
 
+  function clampEscalators(pos, station) {
+    const list = station.escalators || [];
+    for (const esc of list) {
+      const ez = esc.z ?? 0;
+      const ex = esc.x ?? 0;
+      const halfLen = (Math.min(esc.length || 8, 8.5) / 2) + 1.4;
+      const halfW = 2.0;
+      if (Math.abs(pos.x - ex) < halfW && Math.abs(pos.z - ez) < halfLen) {
+        pos.z = pos.z < ez ? ez - halfLen : ez + halfLen;
+      }
+    }
+  }
+
   let prevTime = performance.now();
 
   function animate(now) {
@@ -376,6 +384,7 @@
           const maxX = canEnterDoor ? trainMesh.position.x + 1.0 : halfW;
           player.pos.x = Math.max(-halfW, Math.min(maxX, player.pos.x));
           player.pos.z = Math.max(-halfL, Math.min(halfL, player.pos.z));
+          clampEscalators(player.pos, currentStation);
         }
         player.pos.y = EYE_Y;
       }
