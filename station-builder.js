@@ -12,6 +12,7 @@ window.RailWalkStation = (() => {
     doorGlassMat: null,
     stripeMat: null,
     ceilingMat: null,
+    wallMat: null,
     endCapMat: null
   };
 
@@ -19,22 +20,21 @@ window.RailWalkStation = (() => {
     id: "G12",
     name: "西門",
     lineColor: "#008659",
-    tileBase: "#d6dce2",
-    tileLine: "#aeb8c2",
+    tileBase: "#d8dee4",
+    tileLine: "#9aa5b1",
     doorCount: 6,
-    doorSpacing: 3.1,
-    platformWidth: 6.6,
-    ceilingHeight: 3.3,
-    binOffsetZFactor: 1.5,
-    cameraPos: [0, 1.75, 7.2],
-    cameraTarget: [0, 1.35, 0]
+    doorSpacing: 4.4,
+    platformWidth: 11.6,
+    ceilingHeight: 4.2,
+    cameraPos: [0, 1.85, 11.5],
+    cameraTarget: [0, 1.65, 0]
   };
 
   function cleanDestText(targetName) {
     return String(targetName || "終點").replace(/^往\s*/, "").trim() || "終點";
   }
 
-  function createTileTexture(baseHex = "#d6dce2", lineHex = "#aeb8c2", repeatX = 12, repeatY = 72) {
+  function createTileTexture(baseHex = "#d8dee4", lineHex = "#9aa5b1", repeatX = 10, repeatY = 36) {
     const key = `${baseHex}_${lineHex}_${repeatX}_${repeatY}`;
     if (SHARED.tileTexCache.has(key)) {
       return SHARED.tileTexCache.get(key);
@@ -48,19 +48,19 @@ window.RailWalkStation = (() => {
     ctx.fillStyle = baseHex;
     ctx.fillRect(0, 0, 256, 256);
 
-    for (let i = 0; i < 1600; i++) {
+    for (let i = 0; i < 1400; i++) {
       const x = Math.random() * 256;
       const y = Math.random() * 256;
-      const alpha = Math.random() * 0.045;
+      const alpha = Math.random() * 0.04;
       ctx.fillStyle = Math.random() > 0.5
         ? `rgba(255,255,255,${alpha})`
-        : `rgba(40,35,30,${alpha})`;
+        : `rgba(40,45,50,${alpha})`;
       ctx.fillRect(x, y, 2, 2);
     }
 
     ctx.strokeStyle = lineHex;
     ctx.lineWidth = 2;
-    const step = 32;
+    const step = 64;
     for (let p = 0; p <= 256; p += step) {
       ctx.beginPath();
       ctx.moveTo(p, 0);
@@ -125,11 +125,11 @@ window.RailWalkStation = (() => {
     canvas.height = 128;
     const ctx = canvas.getContext("2d");
 
-    ctx.fillStyle = "#eef2f6";
+    ctx.fillStyle = "#f2f5f8";
     ctx.fillRect(0, 0, 512, 128);
 
     ctx.fillStyle = lineColor;
-    ctx.fillRect(0, 0, 512, 26);
+    ctx.fillRect(0, 0, 512, 28);
 
     ctx.fillStyle = "#18222d";
     ctx.font = "bold 42px sans-serif";
@@ -150,15 +150,15 @@ window.RailWalkStation = (() => {
 
   function getSharedAssets() {
     if (!SHARED.doorGeo) {
-      SHARED.doorGeo = new THREE.BoxGeometry(2.4, 2.2, 0.14);
-      SHARED.glassGeo = new THREE.BoxGeometry(1.9, 1.55, 0.16);
+      SHARED.doorGeo = new THREE.BoxGeometry(2.8, 2.4, 0.18);
+      SHARED.glassGeo = new THREE.BoxGeometry(2.2, 1.65, 0.2);
       SHARED.doorFrameMat = new THREE.MeshStandardMaterial({
-        color: 0x9aa5b1,
-        metalness: 0.45,
-        roughness: 0.4
+        color: 0x8f9ba8,
+        metalness: 0.4,
+        roughness: 0.45
       });
       SHARED.doorGlassMat = new THREE.MeshStandardMaterial({
-        color: 0x3b4d5e,
+        color: 0x465b6e,
         metalness: 0.15,
         roughness: 0.2,
         transparent: true,
@@ -166,16 +166,21 @@ window.RailWalkStation = (() => {
       });
       SHARED.stripeMat = new THREE.MeshBasicMaterial({ color: 0xf2b705 });
       SHARED.ceilingMat = new THREE.MeshStandardMaterial({
-        color: 0xc5cdd6,
+        color: 0xd0d8e0,
+        roughness: 0.8,
+        metalness: 0.0
+      });
+      SHARED.wallMat = new THREE.MeshStandardMaterial({
+        color: 0xe3e8ee,
         roughness: 0.85,
         metalness: 0.0
       });
-      SHARED.endCapMat = new THREE.MeshBasicMaterial({ color: 0x202830 });
+      SHARED.endCapMat = new THREE.MeshBasicMaterial({ color: 0x26303a });
     }
     return SHARED;
   }
 
-  function addSharedTrashBin(group, x, z, rotY = Math.PI / 2) {
+  function addSharedTrashBin(group, x, z, rotY = -Math.PI / 2) {
     const binGroup = new THREE.Group();
 
     const steelMat = new THREE.MeshStandardMaterial({
@@ -225,7 +230,7 @@ window.RailWalkStation = (() => {
     group.name = "station_G12_game";
 
     const spanLength = (cfg.doorCount - 1) * cfg.doorSpacing;
-    const totalLength = spanLength + 5.2;
+    const totalLength = spanLength + 9.6;
     const startZ = -spanLength / 2;
 
     const shared = getSharedAssets();
@@ -233,8 +238,8 @@ window.RailWalkStation = (() => {
     const tileTex = createTileTexture(
       cfg.tileBase,
       cfg.tileLine,
-      6,
-      Math.max(12, Math.round(totalLength * 1.4))
+      8,
+      Math.max(18, Math.round(totalLength * 1.1))
     );
     const floorMat = new THREE.MeshStandardMaterial({
       map: tileTex,
@@ -244,27 +249,36 @@ window.RailWalkStation = (() => {
     floorMat.userData.sharedTexture = true;
 
     const floor = new THREE.Mesh(
-      new THREE.BoxGeometry(cfg.platformWidth, 0.25, totalLength),
+      new THREE.BoxGeometry(cfg.platformWidth, 0.3, totalLength),
       floorMat
     );
-    floor.position.set(0, -0.125, 0);
+    floor.position.set(0, -0.15, 0);
     group.add(floor);
 
     const ceiling = new THREE.Mesh(
-      new THREE.BoxGeometry(cfg.platformWidth, 0.2, totalLength),
+      new THREE.BoxGeometry(cfg.platformWidth, 0.25, totalLength),
       shared.ceilingMat
     );
     ceiling.position.set(0, cfg.ceilingHeight, 0);
     ceiling.userData.sharedMaterial = true;
     group.add(ceiling);
 
-    const doorX = cfg.platformWidth / 2 - 0.35;
+    // 左側靠牆（與月台門對稱拉寬）
+    const leftWall = new THREE.Mesh(
+      new THREE.BoxGeometry(0.3, cfg.ceilingHeight, totalLength),
+      shared.wallMat
+    );
+    leftWall.position.set(-cfg.platformWidth / 2 + 0.15, cfg.ceilingHeight / 2, 0);
+    leftWall.userData.sharedMaterial = true;
+    group.add(leftWall);
 
+    // 黃色警戒線與月台門靠右側
+    const doorX = cfg.platformWidth / 2 - 0.55;
     const stripe = new THREE.Mesh(
-      new THREE.BoxGeometry(0.18, 0.03, totalLength),
+      new THREE.BoxGeometry(0.24, 0.03, totalLength),
       shared.stripeMat
     );
-    stripe.position.set(doorX - 0.52, 0.015, 0);
+    stripe.position.set(doorX - 0.75, 0.015, 0);
     stripe.userData.sharedMaterial = true;
     group.add(stripe);
 
@@ -273,13 +287,13 @@ window.RailWalkStation = (() => {
       const doorGroup = new THREE.Group();
 
       const frame = new THREE.Mesh(shared.doorGeo, shared.doorFrameMat);
-      frame.position.set(0, 1.1, 0);
+      frame.position.set(0, 1.2, 0);
       frame.userData.sharedGeometry = true;
       frame.userData.sharedMaterial = true;
       doorGroup.add(frame);
 
       const glass = new THREE.Mesh(shared.glassGeo, shared.doorGlassMat);
-      glass.position.set(0, 1.25, 0);
+      glass.position.set(0, 1.38, 0);
       glass.userData.sharedGeometry = true;
       glass.userData.sharedMaterial = true;
       doorGroup.add(glass);
@@ -292,13 +306,14 @@ window.RailWalkStation = (() => {
     const signTex = getSignTexture(cfg.id, cfg.name, cfg.lineColor, stationData.destination);
     const signMat = new THREE.MeshBasicMaterial({ map: signTex });
     signMat.userData.sharedTexture = true;
-    const signMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.65), signMat);
-    signMesh.position.set(doorX - 0.08, 2.55, 0);
+    const signMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.85), signMat);
+    signMesh.position.set(doorX - 0.12, 3.05, 0);
     signMesh.rotation.y = -Math.PI / 2;
     group.add(signMesh);
 
-    const binZ = startZ + cfg.doorSpacing * cfg.binOffsetZFactor;
-    addSharedTrashBin(group, 1.45, binZ, Math.PI / 2);
+    // 垃圾桶改放到門縫交界處附近、貼近警戒線外側（不再孤立在走道中間）
+    const binZ = startZ + cfg.doorSpacing * 2.5;
+    addSharedTrashBin(group, doorX - 0.32, binZ, -Math.PI / 2);
 
     [-1, 1].forEach((dir) => {
       const cap = new THREE.Mesh(
