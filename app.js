@@ -55,7 +55,19 @@
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   container.appendChild(renderer.domElement);
+  
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 
+if (typeof THREE.RoomEnvironment === "function") {
+  const pmremGenerator = new THREE.PMREMGenerator(renderer);
+  const envTexture = pmremGenerator.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
+  scene.environment = envTexture;
+  scene.environmentIntensity = 0.75;
+  pmremGenerator.dispose();
+}
+  
   scene.add(new THREE.HemisphereLight(0xfffaf0, 0x6b7a86, 1.3));
   const dirLight = new THREE.DirectionalLight(0xfff7e6, 0.8);
   dirLight.position.set(10, 22, 12);
