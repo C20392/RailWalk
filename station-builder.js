@@ -543,71 +543,150 @@ window.RailWalkStation = (() => {
     }
   }
 
-    function createTrashBinDecalTexture() {
+  function createTrashBinDecalTexture() {
     const canvas = document.createElement("canvas");
     canvas.width = 512;
-    canvas.height = 384;
+    canvas.height = 448;
     const ctx = canvas.getContext("2d");
 
-    ctx.fillStyle = "#c7ced4";
-    ctx.fillRect(0, 0, 512, 384);
-    ctx.fillStyle = "#5c646b";
-    ctx.fillRect(252, 18, 8, 356);
+    // 不鏽鋼外框與門縫
+    ctx.fillStyle = "#b8c0c7";
+    ctx.fillRect(0, 0, 512, 448);
+    ctx.fillStyle = "#4b5258";
+    ctx.fillRect(250, 52, 12, 372);
 
-    // 左側：一般垃圾 Trash（桃紅）
-    ctx.fillStyle = "#f2f4f6";
-    ctx.fillRect(24, 96, 218, 92);
-    ctx.fillStyle = "#c92a6a";
-    ctx.fillRect(24, 188, 218, 176);
+    // 頂部不鏽鋼橫條與兩個內嵌投口（平貼，不凸出）
+    ctx.fillStyle = "#cfd6dc";
+    ctx.fillRect(0, 0, 512, 56);
+    ctx.fillStyle = "#1b2024";
+    [136, 376].forEach((cx) => {
+      ctx.beginPath();
+      ctx.ellipse(cx, 28, 52, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+    });
 
-    ctx.strokeStyle = "#c92a6a";
-    ctx.lineWidth = 6;
+    // 門板暗扣
+    [128, 384].forEach((cx) => {
+      ctx.fillStyle = "#8d969e";
+      ctx.fillRect(cx - 26, 82, 52, 34);
+      ctx.strokeStyle = "#5c646b";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(cx - 26, 82, 52, 34);
+    });
+
+    // 左側：一般垃圾 Trash（上白下桃紅）
+    ctx.fillStyle = "#f4f6f8";
+    ctx.fillRect(24, 146, 214, 108);
+    ctx.fillStyle = "#c8256b";
+    ctx.fillRect(24, 254, 214, 168);
+
+    // 投垃圾小人
+    ctx.fillStyle = "#c8256b";
     ctx.beginPath();
-    ctx.arc(146, 118, 9, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.arc(154, 168, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = "#c8256b";
     ctx.beginPath();
-    ctx.moveTo(146, 128);
-    ctx.lineTo(138, 152);
-    ctx.lineTo(154, 162);
+    ctx.moveTo(154, 180);
+    ctx.lineTo(146, 206);
+    ctx.lineTo(166, 222);
+    ctx.moveTo(152, 190);
+    ctx.lineTo(126, 202);
     ctx.stroke();
-    ctx.strokeRect(104, 146, 28, 32);
+    ctx.strokeRect(96, 204, 34, 38);
 
     ctx.fillStyle = "#ffffff";
     ctx.textAlign = "center";
-    ctx.font = "bold 34px sans-serif";
-    ctx.fillText("一般垃圾", 133, 234);
+    ctx.font = "bold 36px sans-serif";
+    ctx.fillText("一般垃圾", 131, 298);
     ctx.font = "bold 22px sans-serif";
-    ctx.fillText("Trash", 133, 264);
+    ctx.fillText("Trash", 131, 326);
 
-    // 右側：資源回收 Recycling（藍）
-    ctx.fillStyle = "#f2f4f6";
-    ctx.fillRect(270, 96, 218, 92);
-    ctx.fillStyle = "#1971c2";
-    ctx.fillRect(270, 188, 218, 176);
+    // 右側：資源回收 Recycling（上白下藍）
+    ctx.fillStyle = "#f4f6f8";
+    ctx.fillRect(274, 146, 214, 108);
+    ctx.fillStyle = "#1c7ed6";
+    ctx.fillRect(274, 254, 214, 168);
 
-    ctx.strokeStyle = "#1971c2";
-    ctx.lineWidth = 7;
-    ctx.strokeRect(352, 112, 54, 54);
+    // 回收箭頭框
+    ctx.strokeStyle = "#1c7ed6";
+    ctx.lineWidth = 8;
+    ctx.strokeRect(348, 164, 66, 66);
     ctx.beginPath();
-    ctx.moveTo(360, 120);
-    ctx.lineTo(398, 158);
-    ctx.moveTo(398, 120);
-    ctx.lineTo(360, 158);
+    ctx.moveTo(358, 174);
+    ctx.lineTo(404, 220);
+    ctx.moveTo(404, 174);
+    ctx.lineTo(358, 220);
     ctx.stroke();
 
     ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 34px sans-serif";
-    ctx.fillText("資源回收", 379, 234);
+    ctx.font = "bold 36px sans-serif";
+    ctx.fillText("資源回收", 381, 298);
     ctx.font = "bold 22px sans-serif";
-    ctx.fillText("Recycling", 379, 264);
+    ctx.fillText("Recycling", 381, 326);
 
-    for (let col = 0; col < 3; col++) {
-      for (let row = 0; row < 2; row++) {
-        ctx.fillStyle = "rgba(255,255,255,0.88)";
-        ctx.fillRect(46 + col * 64, 284 + row * 38, 42, 26);
-        ctx.fillRect(292 + col * 64, 284 + row * 38, 42, 26);
+    // 分類小圖示方塊
+    for (let r = 0; r < 2; r++) {
+      for (let c = 0; c < 3; c++) {
+        ctx.fillStyle = "rgba(255,255,255,0.92)";
+        ctx.fillRect(44 + c * 62, 344 + r * 36, 44, 26);
+        ctx.fillRect(294 + c * 62, 344 + r * 36, 44, 26);
       }
     }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function addTrashBin(group, z, rotY = 0) {
+    const binGroup = new THREE.Group();
+    const steelMat = new THREE.MeshStandardMaterial({
+      color: 0xc5cdd4,
+      metalness: 0.72,
+      roughness: 0.28
+    });
+
+    // 微收窄梯形機身
+    const shape = new THREE.Shape();
+    shape.moveTo(-0.34, 0);
+    shape.lineTo(0.34, 0);
+    shape.lineTo(0.28, 1.02);
+    shape.lineTo(-0.28, 1.02);
+    shape.closePath();
+
+    const bodyGeo = new THREE.ExtrudeGeometry(shape, {
+      depth: 1.16,
+      bevelEnabled: true,
+      bevelThickness: 0.02,
+      bevelSize: 0.02,
+      bevelSegments: 2
+    });
+    bodyGeo.translate(0, 0, -0.58);
+    bodyGeo.rotateY(Math.PI / 2);
+
+    const body = new THREE.Mesh(bodyGeo, steelMat);
+    binGroup.add(body);
+
+    const decalTex = createTrashBinDecalTexture();
+    const frontDecal = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.12, 0.96),
+      new THREE.MeshBasicMaterial({ map: decalTex, polygonOffset: true, polygonOffsetFactor: -1 })
+    );
+    frontDecal.position.set(0, 0.52, 0.335);
+    binGroup.add(frontDecal);
+
+    const backDecal = frontDecal.clone();
+    backDecal.rotation.y = Math.PI;
+    backDecal.position.set(0, 0.52, -0.335);
+    binGroup.add(backDecal);
+
+    binGroup.position.set(0, 0, z);
+    binGroup.rotation.y = rotY;
+    group.add(binGroup);
+    addContactShadow(group, 0, z, 1.9, 1.25);
+  }
 
     return new THREE.CanvasTexture(canvas);
   }
