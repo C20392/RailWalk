@@ -60,13 +60,31 @@
 renderer.toneMappingExposure = 1.05;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-if (typeof THREE.RoomEnvironment === "function") {
-  const pmremGenerator = new THREE.PMREMGenerator(renderer);
-  const envTexture = pmremGenerator.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
-  scene.environment = envTexture;
-  scene.environmentIntensity = 0.75;
-  pmremGenerator.dispose();
+const envCanvas = document.createElement("canvas");
+envCanvas.width = 512;
+envCanvas.height = 256;
+const envCtx = envCanvas.getContext("2d");
+
+const envGrad = envCtx.createLinearGradient(0, 0, 0, 256);
+envGrad.addColorStop(0.0, "#eef6ff");
+envGrad.addColorStop(0.32, "#ffffff");
+envGrad.addColorStop(0.5, "#6b737b");
+envGrad.addColorStop(0.72, "#d8d2c7");
+envGrad.addColorStop(1.0, "#3b4248");
+envCtx.fillStyle = envGrad;
+envCtx.fillRect(0, 0, 512, 256);
+
+// 模擬天花板橫向燈槽反光條
+envCtx.fillStyle = "rgba(255, 255, 255, 0.9)";
+for (let x = 24; x < 512; x += 64) {
+  envCtx.fillRect(x, 28, 28, 34);
 }
+
+const envTex = new THREE.CanvasTexture(envCanvas);
+envTex.mapping = THREE.EquirectangularReflectionMapping;
+envTex.colorSpace = THREE.SRGBColorSpace;
+scene.environment = envTex;
+scene.environmentIntensity = 1.15;
   
   scene.add(new THREE.HemisphereLight(0xfffaf0, 0x6b7a86, 1.3));
   const dirLight = new THREE.DirectionalLight(0xfff7e6, 0.8);
