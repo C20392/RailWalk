@@ -688,32 +688,6 @@ window.RailWalkStation = (() => {
     addContactShadow(group, 0, z, 1.9, 1.25);
   }
 
-    const holeMat = new THREE.MeshBasicMaterial({ color: 0x161a1e });
-
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.18, 1.02, 0.62), steelMat);
-    body.position.set(0, 0.51, 0);
-    binGroup.add(body);
-
-    [-0.28, 0.28].forEach(x => {
-      const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.04, 18), holeMat);
-      hole.position.set(x, 1.03, 0);
-      binGroup.add(hole);
-    });
-
-    const decalTex = createTrashBinDecalTexture();
-    const decal = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.08, 0.78),
-      new THREE.MeshBasicMaterial({ map: decalTex })
-    );
-    decal.position.set(0, 0.46, 0.32);
-    binGroup.add(decal);
-
-    binGroup.position.set(0, 0, z);
-    binGroup.rotation.y = rotY;
-    group.add(binGroup);
-    addContactShadow(group, 0, z, 1.9, 1.25);
-  }
-
   function addCenterStair(group, z = -24) {
     const stairGroup = new THREE.Group();
     const stepMat = new THREE.MeshStandardMaterial({ color: 0x6f757c, roughness: 0.75 });
