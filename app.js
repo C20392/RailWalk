@@ -1,14 +1,54 @@
 const App = {
-  currentStationId: "BL11", // 預設西門站
-  timers: [],
-  isMoving: false,
+  scene: null,
+  camera: null,
+  renderer: null,
+  currentStationId: "BL11",
+  platformGroup: null,
+  trainGroup: null,
+  cabinGroup: null,
+  mode: "arriving", // arriving | open | departing | riding
+  doorProgress: 0,
+  rideTimer: 0,
+  targetNextId: null,
+  targetDestName: "",
+  animId: null,
+  clock: new THREE.Clock(),
 
-  // 清除上一站所有 DOM 與計時器，避免手機/iPad 越搭越卡
-  clearCurrentStation() {
-    this.timers.forEach((id) => clearTimeout(id));
-    this.timers = [];
-    document.getElementById("station-container").innerHTML = "";
-    document.getElementById("action-buttons").innerHTML = "";
+  init() {
+    const container = document.getElementById("viewport-3d");
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x1f2d3a);
+
+    this.camera = new THREE.PerspectiveCamera(
+      55,
+      container.clientWidth / container.clientHeight,
+      0.1,
+      100
+    );
+
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "low-power" });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    this.renderer.setSize(container.clientWidth, container.clientHeight);
+    container.appendChild(this.renderer.domElement);
+
+    // 基礎照明
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x8fa4b8, 1.15);
+    this.scene.add(hemiLight);
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+    dirLight.position.set(4, 10, 8);
+    this.scene.add(dirLight);
+
+    window.addEventListener("resize", () => this.onResize());
+    this.enterStation("BL11");
+    this.animate();
+  },
+
+  onResize() {
+    const container = document.getElementById("viewport-3d");
+    if (!container || !this.renderer) return;
+    this.camera.aspect = container.clientWidth / container.clientHeight;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(container.clientWidth, container.clientHeight);
   },
 
   getStationData(id) {
@@ -16,44 +56,46 @@ const App = {
            (window.STATIONS_G && window.STATIONS_G[id]) || null;
   },
 
+  // 徹底清空 3D 場景舊節點與按鈕，避免 iPad 越搭越慢
+  clearSceneObjects() {
+    [this.platformGroup, this.trainGroup, this.cabinGroup].forEach((g) => {
+      if (g) {
+        this.scene.remove(g);
+        Components3D.disposeGroup(g);
+      }
+    });
+    this.platformGroup = null;
+    this.trainGroup = null;
+    this.cabinGroup = null;
+    document.getElementById("action-buttons").innerHTML = "";
+  },
+
   enterStation(stationId) {
-    this.clearCurrentStation();
+    this.clearSceneObjects();
     const st = this.getStationData(stationId);
     if (!st) return;
 
     this.currentStationId = stationId;
-    this.isMoving = false;
-
     const line = window.LINES[st.line];
+    const lineHex = parseInt(line.color.replace("#", ""), 16);
+
     document.getElementById("line-badge").textContent = line.code;
     document.getElementById("line-badge").style.background = line.color;
     document.getElementById("station-title").textContent = `${st.code} ${st.name}`;
+    document.getElementById("view-badge").textContent = "月台視角";
+    document.getElementById("pids-overlay").textContent = `列車進站中：往 ${this.targetDestName || st.defaultDest}`;
 
-    const container = document.getElementById("station-container");
-    container.innerHTML = `
-      ${Components.createPIDS(`列車進站中：往 ${st.defaultDest}`)}
-      <div class="train-track">
-        ${Components.createTrainSVG(line.color, st.defaultDest)}
-      </div>
-      ${st.hasTrash ? Components.createTrashBinSVG() : ""}
-    `;
+    this.platformGroup = Components3D.buildPlatform(lineHex, st.hasTrash);
+    this.trainGroup = Components3D.buildTrain(lineHex);
+    this.scene.add(this.platformGroup);
+    this.scene.add(this.trainGroup);
 
-    // 觸發進站動畫
-    const t1 = setTimeout(() => {
-      const train = document.getElementById("train-unit");
-      if (train) train.classList.add("arrived");
-    }, 120);
+    // 月台攝影機位置（斜看月台與軌道）
+    this.camera.position.set(3.4, 2.0, 5.2);
+    this.camera.lookAt(-0.4, 1.1, -1.8);
 
-    // 停妥後開門並顯示按鈕
-    const t2 = setTimeout(() => {
-      const train = document.getElementById("train-unit");
-      const pids = document.getElementById("pids-board");
-      if (train) train.classList.add("doors-open");
-      if (pids) pids.textContent = `停靠：${st.name}站（車門開啟）`;
-      this.renderButtons(st);
-    }, 2400);
-
-    this.timers.push(t1, t2);
+    this.mode = "arriving";
+    this.doorProgress = 0;
   },
 
   renderButtons(st) {
@@ -65,7 +107,7 @@ const App = {
       const btn = document.createElement("button");
       btn.className = "btn";
       btn.textContent = `搭車前往：${nextSt.name}`;
-      btn.onclick = () => this.leaveStation(st.next);
+      btn.onclick = () => this.boardTrain(st.next, st.nextDest || st.defaultDest);
       box.appendChild(btn);
     }
 
@@ -74,7 +116,7 @@ const App = {
       const btn = document.createElement("button");
       btn.className = "btn";
       btn.textContent = `搭車前往：${prevSt.name}`;
-      btn.onclick = () => this.leaveStation(st.prev);
+      btn.onclick = () => this.boardTrain(st.prev, st.prevDest || st.defaultDest);
       box.appendChild(btn);
     }
 
@@ -86,57 +128,89 @@ const App = {
         btn.className = "btn btn-secondary";
         btn.style.background = tLine.color;
         btn.textContent = `轉乘 ${tLine.name}`;
-        btn.onclick = () => this.enterStation(tid);
+        btn.onclick = () => {
+          this.targetDestName = "";
+          this.enterStation(tid);
+        };
         box.appendChild(btn);
       });
     }
   },
 
-  leaveStation(nextStationId) {
-    if (this.isMoving) return;
-    this.isMoving = true;
-
-    const nextSt = this.getStationData(nextStationId);
-    const line = window.LINES[nextSt.line];
-    const train = document.getElementById("train-unit");
-    const pids = document.getElementById("pids-board");
-
+  boardTrain(nextStationId, destName) {
+    this.targetNextId = nextStationId;
+    this.targetDestName = destName;
     document.getElementById("action-buttons").innerHTML = "";
-    if (pids) pids.textContent = `車門關閉，列車即將開往 ${nextSt.name}`;
-    if (train) train.classList.remove("doors-open");
+    document.getElementById("pids-overlay").textContent = `車門關閉，前往 ${this.getStationData(nextStationId).name}`;
+    this.mode = "departing";
+  },
 
-    // 關門後駛離
-    const t1 = setTimeout(() => {
-      if (train) train.classList.add("departing");
-    }, 900);
+  startCabinRide() {
+    this.clearSceneObjects();
+    const nextSt = this.getStationData(this.targetNextId);
+    const lineHex = parseInt(window.LINES[nextSt.line].color.replace("#", ""), 16);
 
-    // 駛離畫面後，立刻清空舊車站並顯示行駛中過渡層
-    const t2 = setTimeout(() => {
-      this.clearCurrentStation();
-      const overlay = document.getElementById("transit-overlay");
-      const bar = document.getElementById("transit-bar");
-      const text = document.getElementById("transit-text");
-      const fill = document.getElementById("transit-progress");
+    document.getElementById("view-badge").textContent = "車廂內視角";
+    document.getElementById("pids-overlay").textContent = `行駛中：下一站 ${nextSt.name}（往 ${this.targetDestName}）`;
 
-      bar.style.background = line.color;
-      fill.style.background = line.color;
-      fill.style.width = "0%";
-      text.textContent = `前往 ${nextSt.name}站 ...`;
-      overlay.classList.remove("hidden");
+    this.cabinGroup = Components3D.buildCabinInterior(lineHex);
+    this.scene.add(this.cabinGroup);
 
-      setTimeout(() => { fill.style.width = "100%"; }, 50);
+    // 切入車廂內第一人稱視角
+    this.camera.position.set(0, 1.45, 2.8);
+    this.camera.lookAt(0, 1.35, -5.0);
 
-      const t3 = setTimeout(() => {
-        overlay.classList.add("hidden");
-        this.enterStation(nextStationId);
-      }, 1700);
-      this.timers.push(t3);
-    }, 2500);
+    this.rideTimer = 0;
+    this.mode = "riding";
+  },
 
-    this.timers.push(t1, t2);
+  animate() {
+    this.animId = requestAnimationFrame(() => this.animate());
+    const dt = Math.min(this.clock.getDelta(), 0.05);
+
+    if (this.mode === "arriving" && this.trainGroup) {
+      this.trainGroup.position.x += (0 - this.trainGroup.position.x) * Math.min(dt * 3.0, 1);
+      if (Math.abs(this.trainGroup.position.x) < 0.06) {
+        this.trainGroup.position.x = 0;
+        this.doorProgress = Math.min(this.doorProgress + dt * 1.4, 1);
+        const offset = this.doorProgress * 0.92;
+        this.trainGroup.userData.doorLeft.position.x = -0.5 - offset;
+        this.trainGroup.userData.doorRight.position.x = 0.5 + offset;
+        if (this.doorProgress >= 1) {
+          this.mode = "open";
+          const st = this.getStationData(this.currentStationId);
+          document.getElementById("pids-overlay").textContent = `停靠：${st.name}站（車門開啟）`;
+          this.renderButtons(st);
+        }
+      }
+    } else if (this.mode === "departing" && this.trainGroup) {
+      if (this.doorProgress > 0) {
+        this.doorProgress = Math.max(this.doorProgress - dt * 1.8, 0);
+        const offset = this.doorProgress * 0.92;
+        this.trainGroup.userData.doorLeft.position.x = -0.5 - offset;
+        this.trainGroup.userData.doorRight.position.x = 0.5 + offset;
+      } else {
+        this.trainGroup.position.x += dt * 10;
+        if (this.trainGroup.position.x > 10) {
+          this.startCabinRide();
+        }
+      }
+    } else if (this.mode === "riding" && this.cabinGroup) {
+      this.rideTimer += dt;
+      const lights = this.cabinGroup.userData.tunnelLights;
+      lights.children.forEach((lamp) => {
+        lamp.position.z += dt * 14;
+        if (lamp.position.z > 4) lamp.position.z -= 15.6;
+      });
+      if (this.rideTimer >= 3.2) {
+        this.enterStation(this.targetNextId);
+      }
+    }
+
+    this.renderer.render(this.scene, this.camera);
   }
 };
 
 window.addEventListener("DOMContentLoaded", () => {
-  App.enterStation("BL11");
+  App.init();
 });
