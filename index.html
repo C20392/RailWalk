@@ -3,32 +3,29 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>台北捷運模擬器</title>
+  <title>台北捷運 3D 模擬器</title>
   <link rel="stylesheet" href="style.css" />
+  <!-- 引入輕量 Three.js -->
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
 </head>
 <body>
   <header class="top-bar">
     <div id="line-badge" class="line-badge">BL</div>
     <div id="station-title" class="station-title">載入中...</div>
+    <div id="view-badge" class="view-badge">月台視角</div>
   </header>
 
-  <!-- 動態渲染目前車站的容器（切站時會整塊清空） -->
-  <main id="station-container" class="station-container"></main>
+  <!-- 3D 畫面容器 -->
+  <main id="viewport-3d" class="viewport-3d">
+    <div id="pids-overlay" class="pids-overlay">列車進站中...</div>
+  </main>
 
-  <!-- 乘車過渡層（駛離清空時顯示） -->
-  <div id="transit-overlay" class="transit-overlay hidden">
-    <div class="transit-card">
-      <div class="transit-line-bar" id="transit-bar"></div>
-      <p id="transit-text">列車行駛中...</p>
-      <div class="progress-track"><div id="transit-progress" class="progress-fill"></div></div>
-    </div>
-  </div>
-
+  <!-- 底部操作面板（淺藍風格） -->
   <footer class="control-panel">
     <div id="action-buttons" class="action-buttons"></div>
   </footer>
 
-  <!-- 核心與資料檔（依序載入） -->
+  <!-- 核心與資料檔 -->
   <script src="data/lines.js"></script>
   <script src="data/bl.js"></script>
   <script src="data/g.js"></script>
