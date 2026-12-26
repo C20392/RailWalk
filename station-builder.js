@@ -688,16 +688,6 @@ window.RailWalkStation = (() => {
     addContactShadow(group, 0, z, 1.9, 1.25);
   }
 
-    return new THREE.CanvasTexture(canvas);
-  }
-
-  function addTrashBin(group, z, rotY = 0) {
-    const binGroup = new THREE.Group();
-    const steelMat = new THREE.MeshStandardMaterial({
-      color: 0xc9d0d6,
-      metalness: 0.72,
-      roughness: 0.28
-    });
     const holeMat = new THREE.MeshBasicMaterial({ color: 0x161a1e });
 
     const body = new THREE.Mesh(new THREE.BoxGeometry(1.18, 1.02, 0.62), steelMat);
