@@ -543,28 +543,132 @@ window.RailWalkStation = (() => {
     }
   }
 
-  function addTrashBin(group, z) {
+    function createTrashBinDecalTexture() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 384;
+    const ctx = canvas.getContext("2d");
+
+    ctx.fillStyle = "#c7ced4";
+    ctx.fillRect(0, 0, 512, 384);
+    ctx.fillStyle = "#5c646b";
+    ctx.fillRect(252, 18, 8, 356);
+
+    // 左側：一般垃圾 Trash（桃紅）
+    ctx.fillStyle = "#f2f4f6";
+    ctx.fillRect(24, 96, 218, 92);
+    ctx.fillStyle = "#c92a6a";
+    ctx.fillRect(24, 188, 218, 176);
+
+    ctx.strokeStyle = "#c92a6a";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(146, 118, 9, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(146, 128);
+    ctx.lineTo(138, 152);
+    ctx.lineTo(154, 162);
+    ctx.stroke();
+    ctx.strokeRect(104, 146, 28, 32);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.textAlign = "center";
+    ctx.font = "bold 34px sans-serif";
+    ctx.fillText("一般垃圾", 133, 234);
+    ctx.font = "bold 22px sans-serif";
+    ctx.fillText("Trash", 133, 264);
+
+    // 右側：資源回收 Recycling（藍）
+    ctx.fillStyle = "#f2f4f6";
+    ctx.fillRect(270, 96, 218, 92);
+    ctx.fillStyle = "#1971c2";
+    ctx.fillRect(270, 188, 218, 176);
+
+    ctx.strokeStyle = "#1971c2";
+    ctx.lineWidth = 7;
+    ctx.strokeRect(352, 112, 54, 54);
+    ctx.beginPath();
+    ctx.moveTo(360, 120);
+    ctx.lineTo(398, 158);
+    ctx.moveTo(398, 120);
+    ctx.lineTo(360, 158);
+    ctx.stroke();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 34px sans-serif";
+    ctx.fillText("資源回收", 379, 234);
+    ctx.font = "bold 22px sans-serif";
+    ctx.fillText("Recycling", 379, 264);
+
+    for (let col = 0; col < 3; col++) {
+      for (let row = 0; row < 2; row++) {
+        ctx.fillStyle = "rgba(255,255,255,0.88)";
+        ctx.fillRect(46 + col * 64, 284 + row * 38, 42, 26);
+        ctx.fillRect(292 + col * 64, 284 + row * 38, 42, 26);
+      }
+    }
+
+    return new THREE.CanvasTexture(canvas);
+  }
+
+  function addTrashBin(group, z, rotY = 0) {
     const binGroup = new THREE.Group();
-    const steelMat = new THREE.MeshStandardMaterial({ color: 0xd0d6dc, metalness: 0.45, roughness: 0.32 });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.95, 0.58), steelMat);
-    body.position.set(0, 0.48, 0);
+    const steelMat = new THREE.MeshStandardMaterial({
+      color: 0xc9d0d6,
+      metalness: 0.72,
+      roughness: 0.28
+    });
+    const holeMat = new THREE.MeshBasicMaterial({ color: 0x161a1e });
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.18, 1.02, 0.62), steelMat);
+    body.position.set(0, 0.51, 0);
     binGroup.add(body);
 
-    const redPanel = new THREE.Mesh(
-      new THREE.BoxGeometry(0.42, 0.48, 0.04),
-      new THREE.MeshBasicMaterial({ color: 0xc92a2a })
+    [-0.28, 0.28].forEach(x => {
+      const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.04, 18), holeMat);
+      hole.position.set(x, 1.03, 0);
+      binGroup.add(hole);
+    });
+
+    const decalTex = createTrashBinDecalTexture();
+    const decal = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.08, 0.78),
+      new THREE.MeshBasicMaterial({ map: decalTex })
     );
-    redPanel.position.set(-0.26, 0.56, 0.3);
-    const bluePanel = new THREE.Mesh(
-      new THREE.BoxGeometry(0.42, 0.48, 0.04),
-      new THREE.MeshBasicMaterial({ color: 0x1971c2 })
-    );
-    bluePanel.position.set(0.26, 0.56, 0.3);
-    binGroup.add(redPanel, bluePanel);
+    decal.position.set(0, 0.46, 0.32);
+    binGroup.add(decal);
 
     binGroup.position.set(0, 0, z);
+    binGroup.rotation.y = rotY;
     group.add(binGroup);
     addContactShadow(group, 0, z, 1.9, 1.25);
+  }
+
+  function addCenterStair(group, z = -24) {
+    const stairGroup = new THREE.Group();
+    const stepMat = new THREE.MeshStandardMaterial({ color: 0x6f757c, roughness: 0.75 });
+    const railMat = new THREE.MeshStandardMaterial({ color: 0xc5cdd4, metalness: 0.55, roughness: 0.3 });
+
+    const steps = 14;
+    for (let i = 0; i < steps; i++) {
+      const t = i / steps;
+      const step = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.26, 0.75), stepMat);
+      step.position.set(0, 0.13 + t * 3.4, -i * 0.55);
+      stairGroup.add(step);
+    }
+
+    [-1.72, 1.72].forEach(x => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 10.5), railMat);
+      rail.position.set(x, 2.55, -3.6);
+      rail.rotation.x = 0.42;
+      stairGroup.add(rail);
+    });
+
+    stairGroup.position.set(0, 0, z);
+    group.add(stairGroup);
+
+    addTrashBin(group, z + 5.8, 0);
   }
 
   function addEscalator(group, station, cfg, boardTex) {
