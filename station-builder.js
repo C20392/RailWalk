@@ -546,92 +546,88 @@ window.RailWalkStation = (() => {
   function createTrashBinDecalTexture() {
     const canvas = document.createElement("canvas");
     canvas.width = 512;
-    canvas.height = 448;
+    canvas.height = 640;
     const ctx = canvas.getContext("2d");
 
-    // 不鏽鋼外框與門縫
-    ctx.fillStyle = "#b8c0c7";
-    ctx.fillRect(0, 0, 512, 448);
-    ctx.fillStyle = "#4b5258";
-    ctx.fillRect(250, 52, 12, 372);
+    // 不鏽鋼櫃面與上方橫條、中縫
+    ctx.fillStyle = "#c6cdd3";
+    ctx.fillRect(0, 0, 512, 640);
+    ctx.fillStyle = "#8a939b";
+    ctx.fillRect(18, 16, 476, 108);
+    ctx.fillStyle = "#4d555c";
+    ctx.fillRect(250, 124, 12, 496);
 
-    // 頂部不鏽鋼橫條與兩個內嵌投口（平貼，不凸出）
-    ctx.fillStyle = "#cfd6dc";
-    ctx.fillRect(0, 0, 512, 56);
-    ctx.fillStyle = "#1b2024";
-    [136, 376].forEach((cx) => {
-      ctx.beginPath();
-      ctx.ellipse(cx, 28, 52, 16, 0, 0, Math.PI * 2);
-      ctx.fill();
-    });
+    // 兩扇門板與暗扣
+    [130, 382].forEach((cx) => {
+      ctx.fillStyle = "#cfd6dc";
+      ctx.fillRect(cx - 104, 134, 208, 476);
+      ctx.strokeStyle = "#6c757d";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(cx - 104, 134, 208, 476);
 
-    // 門板暗扣
-    [128, 384].forEach((cx) => {
-      ctx.fillStyle = "#8d969e";
-      ctx.fillRect(cx - 26, 82, 52, 34);
-      ctx.strokeStyle = "#5c646b";
-      ctx.lineWidth = 3;
-      ctx.strokeRect(cx - 26, 82, 52, 34);
+      ctx.fillStyle = "#b8c0c7";
+      ctx.fillRect(cx - 28, 162, 56, 42);
+      ctx.strokeRect(cx - 28, 162, 56, 42);
     });
 
     // 左側：一般垃圾 Trash（上白下桃紅）
-    ctx.fillStyle = "#f4f6f8";
-    ctx.fillRect(24, 146, 214, 108);
-    ctx.fillStyle = "#c8256b";
-    ctx.fillRect(24, 254, 214, 168);
+    ctx.fillStyle = "#f5f7f9";
+    ctx.fillRect(34, 256, 192, 138);
+    ctx.fillStyle = "#c92a6a";
+    ctx.fillRect(34, 394, 192, 206);
 
     // 投垃圾小人
-    ctx.fillStyle = "#c8256b";
+    ctx.fillStyle = "#c92a6a";
     ctx.beginPath();
-    ctx.arc(154, 168, 10, 0, Math.PI * 2);
+    ctx.arc(154, 286, 12, 0, Math.PI * 2);
     ctx.fill();
-    ctx.lineWidth = 7;
-    ctx.strokeStyle = "#c8256b";
+    ctx.strokeStyle = "#c92a6a";
+    ctx.lineWidth = 8;
     ctx.beginPath();
-    ctx.moveTo(154, 180);
-    ctx.lineTo(146, 206);
-    ctx.lineTo(166, 222);
-    ctx.moveTo(152, 190);
-    ctx.lineTo(126, 202);
+    ctx.moveTo(154, 300);
+    ctx.lineTo(144, 334);
+    ctx.lineTo(166, 356);
+    ctx.moveTo(152, 314);
+    ctx.lineTo(122, 330);
     ctx.stroke();
-    ctx.strokeRect(96, 204, 34, 38);
+    ctx.strokeRect(86, 332, 38, 48);
 
     ctx.fillStyle = "#ffffff";
     ctx.textAlign = "center";
-    ctx.font = "bold 36px sans-serif";
-    ctx.fillText("一般垃圾", 131, 298);
-    ctx.font = "bold 22px sans-serif";
-    ctx.fillText("Trash", 131, 326);
+    ctx.font = "bold 38px sans-serif";
+    ctx.fillText("一般垃圾", 130, 444);
+    ctx.font = "bold 24px sans-serif";
+    ctx.fillText("Trash", 130, 476);
 
     // 右側：資源回收 Recycling（上白下藍）
-    ctx.fillStyle = "#f4f6f8";
-    ctx.fillRect(274, 146, 214, 108);
-    ctx.fillStyle = "#1c7ed6";
-    ctx.fillRect(274, 254, 214, 168);
+    ctx.fillStyle = "#f5f7f9";
+    ctx.fillRect(286, 256, 192, 138);
+    ctx.fillStyle = "#1971c2";
+    ctx.fillRect(286, 394, 192, 206);
 
-    // 回收箭頭框
-    ctx.strokeStyle = "#1c7ed6";
-    ctx.lineWidth = 8;
-    ctx.strokeRect(348, 164, 66, 66);
+    // 四角回收標誌
+    ctx.strokeStyle = "#1971c2";
+    ctx.lineWidth = 9;
+    ctx.strokeRect(348, 280, 68, 68);
     ctx.beginPath();
-    ctx.moveTo(358, 174);
-    ctx.lineTo(404, 220);
-    ctx.moveTo(404, 174);
-    ctx.lineTo(358, 220);
+    ctx.moveTo(358, 290);
+    ctx.lineTo(406, 338);
+    ctx.moveTo(406, 290);
+    ctx.lineTo(358, 338);
     ctx.stroke();
 
     ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 36px sans-serif";
-    ctx.fillText("資源回收", 381, 298);
-    ctx.font = "bold 22px sans-serif";
-    ctx.fillText("Recycling", 381, 326);
+    ctx.font = "bold 38px sans-serif";
+    ctx.fillText("資源回收", 382, 444);
+    ctx.font = "bold 24px sans-serif";
+    ctx.fillText("Recycling", 382, 476);
 
-    // 分類小圖示方塊
+    // 底部 2x3 小圖示格
     for (let r = 0; r < 2; r++) {
       for (let c = 0; c < 3; c++) {
         ctx.fillStyle = "rgba(255,255,255,0.92)";
-        ctx.fillRect(44 + c * 62, 344 + r * 36, 44, 26);
-        ctx.fillRect(294 + c * 62, 344 + r * 36, 44, 26);
+        ctx.fillRect(48 + c * 58, 496 + r * 44, 44, 30);
+        ctx.fillRect(300 + c * 58, 496 + r * 44, 44, 30);
       }
     }
 
@@ -647,71 +643,60 @@ window.RailWalkStation = (() => {
       metalness: 0.72,
       roughness: 0.28
     });
+    const holeMat = new THREE.MeshBasicMaterial({ color: 0x14181c });
 
-    // 微收窄梯形機身
+    // 較高瘦、微收窄的立式梯形櫃身
     const shape = new THREE.Shape();
-    shape.moveTo(-0.34, 0);
-    shape.lineTo(0.34, 0);
-    shape.lineTo(0.28, 1.02);
-    shape.lineTo(-0.28, 1.02);
+    shape.moveTo(-0.36, 0);
+    shape.lineTo(0.36, 0);
+    shape.lineTo(0.27, 1.24);
+    shape.lineTo(-0.27, 1.24);
     shape.closePath();
 
     const bodyGeo = new THREE.ExtrudeGeometry(shape, {
-      depth: 1.16,
+      depth: 0.96,
       bevelEnabled: true,
-      bevelThickness: 0.02,
-      bevelSize: 0.02,
+      bevelThickness: 0.015,
+      bevelSize: 0.015,
       bevelSegments: 2
     });
-    bodyGeo.translate(0, 0, -0.58);
+    bodyGeo.translate(0, 0, -0.48);
     bodyGeo.rotateY(Math.PI / 2);
+    binGroup.add(new THREE.Mesh(bodyGeo, steelMat));
 
-    const body = new THREE.Mesh(bodyGeo, steelMat);
-    binGroup.add(body);
+    // 頂部兩個圓形投口（真正掉垃圾的位置）
+    [-0.24, 0.24].forEach((x) => {
+      const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 20), holeMat);
+      hole.position.set(x, 1.255, 0);
+      binGroup.add(hole);
+    });
+
+    // 側邊不鏽鋼管架
+    [-0.53, 0.53].forEach((x) => {
+      const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.72, 12), steelMat);
+      rail.position.set(x, 0.36, 0);
+      binGroup.add(rail);
+    });
 
     const decalTex = createTrashBinDecalTexture();
     const frontDecal = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.12, 0.96),
+      new THREE.PlaneGeometry(0.92, 1.16),
       new THREE.MeshBasicMaterial({ map: decalTex, polygonOffset: true, polygonOffsetFactor: -1 })
     );
-    frontDecal.position.set(0, 0.52, 0.335);
+    frontDecal.position.set(0, 0.63, 0.345);
+    frontDecal.rotation.x = -0.07;
     binGroup.add(frontDecal);
 
     const backDecal = frontDecal.clone();
     backDecal.rotation.y = Math.PI;
-    backDecal.position.set(0, 0.52, -0.335);
+    backDecal.rotation.x = 0.07;
+    backDecal.position.set(0, 0.63, -0.345);
     binGroup.add(backDecal);
 
     binGroup.position.set(0, 0, z);
     binGroup.rotation.y = rotY;
     group.add(binGroup);
-    addContactShadow(group, 0, z, 1.9, 1.25);
-  }
-
-  function addCenterStair(group, z = -24) {
-    const stairGroup = new THREE.Group();
-    const stepMat = new THREE.MeshStandardMaterial({ color: 0x6f757c, roughness: 0.75 });
-    const railMat = new THREE.MeshStandardMaterial({ color: 0xc5cdd4, metalness: 0.55, roughness: 0.3 });
-
-    const steps = 14;
-    for (let i = 0; i < steps; i++) {
-      const t = i / steps;
-      const step = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.26, 0.75), stepMat);
-      step.position.set(0, 0.13 + t * 3.4, -i * 0.55);
-      stairGroup.add(step);
-    }
-
-    [-1.72, 1.72].forEach(x => {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 10.5), railMat);
-      rail.position.set(x, 2.55, -3.6);
-      rail.rotation.x = 0.42;
-      stairGroup.add(rail);
-    });
-
-    stairGroup.position.set(0, 0, z);
-    group.add(stairGroup);
-
-    addTrashBin(group, z + 5.8, 0);
+    addContactShadow(group, 0, z, 1.6, 1.15);
   }
 
   function addEscalator(group, station, cfg, boardTex) {
