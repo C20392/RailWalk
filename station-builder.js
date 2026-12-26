@@ -12,6 +12,17 @@ window.RailWalkStation = (() => {
     ctx.fillStyle = baseHex;
     ctx.fillRect(0, 0, 256, 256);
 
+    // 加入微弱石材雜訊，避免看起來像純色方格
+    for (let i = 0; i < 1600; i++) {
+      const x = Math.random() * 256;
+      const y = Math.random() * 256;
+      const alpha = Math.random() * 0.045;
+      ctx.fillStyle = Math.random() > 0.5
+        ? `rgba(255,255,255,${alpha})`
+        : `rgba(40,35,30,${alpha})`;
+      ctx.fillRect(x, y, 2, 2);
+    }
+
     ctx.strokeStyle = lineHex;
     ctx.lineWidth = 3;
     for (let i = 0; i <= 256; i += 32) {
@@ -56,6 +67,36 @@ window.RailWalkStation = (() => {
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(1, repeatY);
     return tex;
+  }
+
+  function createContactShadowTexture() {
+    const canvas = document.createElement("canvas");
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext("2d");
+
+    const grad = ctx.createRadialGradient(64, 64, 10, 64, 64, 62);
+    grad.addColorStop(0, "rgba(15, 20, 26, 0.55)");
+    grad.addColorStop(0.65, "rgba(15, 20, 26, 0.2)");
+    grad.addColorStop(1, "rgba(15, 20, 26, 0)");
+
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(canvas);
+  }
+
+  function addContactShadow(group, x, z, width, depth) {
+    const shadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(width, depth),
+      new THREE.MeshBasicMaterial({
+        map: createContactShadowTexture(),
+        transparent: true,
+        depthWrite: false
+      })
+    );
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.set(x, 0.015, z);
+    group.add(shadow);
   }
 
   function createStationBoardTexture(station, lineHex) {
@@ -322,16 +363,18 @@ window.RailWalkStation = (() => {
     );
     const floor = new THREE.Mesh(
       new THREE.BoxGeometry(width, 0.4, len),
-      new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.76 })
+      new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.72 })
     );
     floor.position.set(0, -0.2, 0);
     group.add(floor);
 
-    // 小南門現實月台邊緣為導盲磚與細藍白排隊引導線，非寬版亮黃帶
     const tactileTex = createTactileTexture(Math.max(30, Math.round(len / 1.5)));
     const guideMat = new THREE.MeshBasicMaterial({ color: 0x3b6ea5 });
     [-width / 2 + 0.85, width / 2 - 0.85].forEach(x => {
-      const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.45, len - 3), new THREE.MeshBasicMaterial({ map: tactileTex }));
+      const strip = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.45, len - 3),
+        new THREE.MeshBasicMaterial({ map: tactileTex })
+      );
       strip.rotation.x = -Math.PI / 2;
       strip.position.set(x, 0.02, 0);
       group.add(strip);
@@ -349,7 +392,7 @@ window.RailWalkStation = (() => {
     const width = station.width || 12;
     const activeHex = lineHex || "#007a53";
 
-    const frameMat = new THREE.MeshStandardMaterial({ color: 0xc5ccd2, metalness: 0.45, roughness: 0.36 });
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0xc5ccd2, metalness: 0.48, roughness: 0.32 });
     const darkTrimMat = new THREE.MeshStandardMaterial({ color: 0x242a30, roughness: 0.5 });
     const glassMat = new THREE.MeshStandardMaterial({
       color: 0x2c3b44,
@@ -374,7 +417,6 @@ window.RailWalkStation = (() => {
       const faceX = x + (isRight ? -0.14 : 0.14);
       const backWallX = x + (isRight ? 1.55 : -1.55);
 
-      // 背景方磚牆與嵌入式廣告燈箱
       const backWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 5.2, len), wallMat);
       backWall.position.set(backWallX, 2.5, 0);
       group.add(backWall);
@@ -389,19 +431,14 @@ window.RailWalkStation = (() => {
         group.add(ad);
       }
 
-      // 雙側夾層護欄帶（還原小南門上下挑高層次）
       const mezzanineBand = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.45, len - 6), frameMat);
       mezzanineBand.position.set(x * 0.94, 4.95, 0);
       group.add(mezzanineBand);
 
-      const mezzanineGlass = new THREE.Mesh(
-        new THREE.BoxGeometry(0.08, 0.85, len - 8),
-        glassMat
-      );
+      const mezzanineGlass = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.85, len - 8), glassMat);
       mezzanineGlass.position.set(x * 0.94, 4.95, 0);
       group.add(mezzanineGlass);
 
-      // 月台門模組（窄比例路線圖＋車廂編號＋警示貼紙，不遮擋隔壁門扇）
       let carIdx = 0;
       for (let z = -len / 2 + 12; z <= len / 2 - 12; z += 14) {
         const baseRail = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.28, 12.8), frameMat);
@@ -475,6 +512,7 @@ window.RailWalkStation = (() => {
       const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.58, height, 20), pillarMat);
       pillar.position.set(0, height / 2, z);
       group.add(pillar);
+      addContactShadow(group, 0, z, 2.0, 2.0);
     }
   }
 
@@ -490,7 +528,6 @@ window.RailWalkStation = (() => {
     ceil.position.set(0, height, 0);
     group.add(ceil);
 
-    // 中央格柵燈槽與兩側燈帶
     const louverMat = new THREE.MeshStandardMaterial({ color: 0x626c74, metalness: 0.5, roughness: 0.4 });
     const centerLouver = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.14, len - 8), louverMat);
     centerLouver.position.set(0, height - 0.18, 0);
@@ -508,26 +545,33 @@ window.RailWalkStation = (() => {
 
   function addTrashBin(group, z) {
     const binGroup = new THREE.Group();
-    const steelMat = new THREE.MeshStandardMaterial({ color: 0xb9c2c9, metalness: 0.65, roughness: 0.3 });
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0xd0d6dc, metalness: 0.45, roughness: 0.32 });
     const body = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.95, 0.58), steelMat);
     body.position.set(0, 0.48, 0);
     binGroup.add(body);
 
-    const redHole = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.05, 0.26), new THREE.MeshBasicMaterial({ color: 0xc92a2a }));
-    redHole.position.set(-0.26, 0.96, 0);
-    const blueHole = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.05, 0.26), new THREE.MeshBasicMaterial({ color: 0x1971c2 }));
-    blueHole.position.set(0.26, 0.96, 0);
-    binGroup.add(redHole, blueHole);
+    const redPanel = new THREE.Mesh(
+      new THREE.BoxGeometry(0.42, 0.48, 0.04),
+      new THREE.MeshBasicMaterial({ color: 0xc92a2a })
+    );
+    redPanel.position.set(-0.26, 0.56, 0.3);
+    const bluePanel = new THREE.Mesh(
+      new THREE.BoxGeometry(0.42, 0.48, 0.04),
+      new THREE.MeshBasicMaterial({ color: 0x1971c2 })
+    );
+    bluePanel.position.set(0.26, 0.56, 0.3);
+    binGroup.add(redPanel, bluePanel);
 
     binGroup.position.set(0, 0, z);
     group.add(binGroup);
+    addContactShadow(group, 0, z, 1.9, 1.25);
   }
 
   function addEscalator(group, station, cfg, boardTex) {
     const len = station.length || 140;
     const unit = new THREE.Group();
     const escLen = Math.min(cfg.length || 9.5, 10.5);
-    const steelMat = new THREE.MeshStandardMaterial({ color: 0xc5cdd4, metalness: 0.72, roughness: 0.28 });
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0xc5cdd4, metalness: 0.52, roughness: 0.3 });
     const stepMat = new THREE.MeshStandardMaterial({ color: 0x3b434b, roughness: 0.68 });
     const railMat = new THREE.MeshStandardMaterial({ color: 0x1d2329, roughness: 0.35 });
 
@@ -556,6 +600,7 @@ window.RailWalkStation = (() => {
     const safeZ = cfg.z ?? (-len / 2 + 16);
     unit.position.set(cfg.x || 0, 0, safeZ);
     group.add(unit);
+    addContactShadow(group, cfg.x || 0, safeZ, 3.8, escLen + 1.4);
     addTrashBin(group, safeZ + escLen / 2 + 3.2);
   }
 
@@ -579,7 +624,7 @@ window.RailWalkStation = (() => {
     const x = cfg.x ?? -1.8;
     const z = cfg.z ?? 0;
     const cushionMat = new THREE.MeshStandardMaterial({ color: 0xefe3b8, roughness: 0.58 });
-    const legMat = new THREE.MeshStandardMaterial({ color: 0xb8c2ca, metalness: 0.65, roughness: 0.35 });
+    const legMat = new THREE.MeshStandardMaterial({ color: 0xc2cbd2, metalness: 0.45, roughness: 0.35 });
     const seatTex = createPrioritySeatTexture();
 
     const seat = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.22, benchLen), cushionMat);
@@ -602,6 +647,7 @@ window.RailWalkStation = (() => {
     });
 
     group.add(seat, back, decal);
+    addContactShadow(group, x, z, 1.9, benchLen + 0.7);
   }
 
   function addTracks(group, station) {
