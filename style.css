@@ -18,7 +18,7 @@ body {
 .top-bar {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   padding: 12px 16px;
   background: #ffffff;
   border-bottom: 2px solid #c9ddf2;
@@ -34,93 +34,58 @@ body {
 }
 
 .station-title {
-  font-size: 20px;
+  font-size: 19px;
   font-weight: 700;
+  flex: 1;
 }
 
-.station-container {
+.view-badge {
+  font-size: 12px;
+  padding: 4px 8px;
+  border-radius: 99px;
+  background: #eaf3fc;
+  color: #1f5c99;
+  font-weight: 600;
+}
+
+.viewport-3d {
   position: relative;
   flex: 1;
+  width: 100%;
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  background: linear-gradient(180deg, #d7e6f5 0%, #eef5fc 60%, #c8d6e5 60%, #b4c4d4 100%);
+  background: #1c2833;
 }
 
-/* 月台上方 PIDS 看板 */
-.pids-board {
+.viewport-3d canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* 浮動 PIDS 顯示條 */
+.pids-overlay {
   position: absolute;
-  top: 18px;
+  top: 14px;
   left: 50%;
   transform: translateX(-50%);
-  width: min(90%, 420px);
-  background: #141c24;
+  width: min(92%, 440px);
+  background: rgba(18, 26, 34, 0.9);
   color: #ffb74d;
-  border: 3px solid #3c4d5e;
+  border: 2px solid #4a5f75;
   border-radius: 8px;
   padding: 8px 14px;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   text-align: center;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
-}
-
-/* 垃圾桶位置 */
-.prop-trash {
-  position: absolute;
-  right: 18px;
-  bottom: 18px;
-  width: 64px;
   z-index: 5;
+  pointer-events: none;
 }
 
-/* 列車容器與滑動動畫 */
-.train-track {
-  position: relative;
-  width: 100%;
-  height: 180px;
-  margin-bottom: 26%;
-  overflow: hidden;
-}
-
-.train-unit {
-  position: absolute;
-  bottom: 0;
-  left: 50%;
-  width: min(92%, 460px);
-  transform: translateX(-160%); /* 預設在畫面左側外 */
-  transition: transform 2.2s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.train-unit.arrived {
-  transform: translateX(-50%); /* 停靠月台中央 */
-}
-
-.train-unit.departing {
-  transform: translateX(160%); /* 往右側駛離 */
-  transition: transform 1.8s cubic-bezier(0.64, 0, 0.78, 0);
-}
-
-/* 左右車門動畫 */
-.door-left,
-.door-right {
-  transition: transform 0.8s ease-in-out;
-}
-
-.doors-open .door-left {
-  transform: translateX(-34px);
-}
-
-.doors-open .door-right {
-  transform: translateX(34px);
-}
-
-/* 底部觸控按鈕區 */
 .control-panel {
   background: #ffffff;
   border-top: 2px solid #c9ddf2;
   padding: 12px 16px;
+  z-index: 10;
 }
 
 .action-buttons {
@@ -131,7 +96,7 @@ body {
 }
 
 .btn {
-  padding: 12px 18px;
+  padding: 12px 16px;
   border: none;
   border-radius: 10px;
   font-size: 15px;
@@ -139,7 +104,7 @@ body {
   cursor: pointer;
   background: #0070bd;
   color: #fff;
-  min-width: 120px;
+  min-width: 130px;
 }
 
 .btn:disabled {
@@ -149,49 +114,4 @@ body {
 
 .btn-secondary {
   background: #2f5578;
-}
-
-/* 乘車過渡層 */
-.transit-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 28, 42, 0.92);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 99;
-}
-
-.transit-overlay.hidden {
-  display: none;
-}
-
-.transit-card {
-  width: min(86%, 340px);
-  background: #ffffff;
-  border-radius: 14px;
-  padding: 20px;
-  text-align: center;
-}
-
-.transit-line-bar {
-  height: 8px;
-  border-radius: 4px;
-  margin-bottom: 14px;
-}
-
-.progress-track {
-  width: 100%;
-  height: 8px;
-  background: #e1ecf7;
-  border-radius: 4px;
-  overflow: hidden;
-  margin-top: 12px;
-}
-
-.progress-fill {
-  width: 0%;
-  height: 100%;
-  background: #0070bd;
-  transition: width 1.6s linear;
 }
