@@ -13,7 +13,6 @@
     scene: null,
     camera: null,
     renderer: null,
-    controls: null,
     stationGroup: null,
     cabinGroup: null,
     rafId: null,
@@ -36,15 +35,25 @@
     return document.getElementById(CONTAINER_ID) || document.body;
   }
 
-  function injectJoystickStyles() {
-    if (document.getElementById("railwalk-joystick-style")) return;
+  function injectStyles() {
+    if (document.getElementById("railwalk-controls-style")) return;
     const style = document.createElement("style");
-    style.id = "railwalk-joystick-style";
+    style.id = "railwalk-controls-style";
     style.textContent = `
-      #${CONTAINER_ID}, #${CONTAINER_ID} canvas {
+      html, body, #${CONTAINER_ID} {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
         touch-action: none;
         user-select: none;
         -webkit-user-select: none;
+      }
+      #${CONTAINER_ID} canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
       }
       .rw-joystick {
         position: fixed;
@@ -53,8 +62,8 @@
         width: 118px;
         height: 118px;
         border-radius: 999px;
-        background: rgba(24, 34, 45, 0.36);
-        border: 2px solid rgba(255, 255, 255, 0.45);
+        background: rgba(24, 34, 45, 0.35);
+        border: 2px solid rgba(255, 255, 255, 0.55);
         backdrop-filter: blur(6px);
         z-index: 999;
         touch-action: none;
@@ -68,7 +77,7 @@
         margin-left: -24px;
         margin-top: -24px;
         border-radius: 999px;
-        background: rgba(255, 255, 255, 0.85);
+        background: rgba(255, 255, 255, 0.9);
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
         pointer-events: none;
         transform: translate(0px, 0px);
@@ -77,31 +86,15 @@
     document.head.appendChild(style);
   }
 
-  function syncAnglesFromCamera() {
-    const dir = new THREE.Vector3();
-    state.camera.getWorldDirection(dir);
-    state.pitch = Math.asin(THREE.MathUtils.clamp(dir.y, -0.99, 0.99));
-    state.yaw = Math.atan2(-dir.x, -dir.z);
-  }
-
   function applyCameraLook() {
     const maxPitch = Math.PI * 0.42;
     state.pitch = THREE.MathUtils.clamp(state.pitch, -maxPitch, maxPitch);
-
     const euler = new THREE.Euler(state.pitch, state.yaw, 0, "YXZ");
-    const forward = new THREE.Vector3(0, 0, -1).applyEuler(euler);
-    const target = state.camera.position.clone().add(forward);
-
-    if (state.controls) {
-      state.controls.target.copy(target);
-      state.controls.update();
-    } else {
-      state.camera.lookAt(target);
-    }
+    state.camera.quaternion.setFromEuler(euler);
   }
 
   function createJoystick() {
-    injectJoystickStyles();
+    injectStyles();
     if (state.joystickEl) return;
 
     const base = document.createElement("div");
@@ -167,17 +160,19 @@
       state.lookPointerId = e.pointerId;
       state.lastLookX = e.clientX;
       state.lastLookY = e.clientY;
+      canvas.setPointerCapture?.(e.pointerId);
     });
 
-    window.addEventListener("pointermove", (e) => {
+    canvas.addEventListener("pointermove", (e) => {
       if (e.pointerId !== state.lookPointerId) return;
+      e.preventDefault();
       const dx = e.clientX - state.lastLookX;
       const dy = e.clientY - state.lastLookY;
       state.lastLookX = e.clientX;
       state.lastLookY = e.clientY;
 
-      state.yaw -= dx * 0.0055;
-      state.pitch -= dy * 0.0055;
+      state.yaw -= dx * 0.0065;
+      state.pitch -= dy * 0.0065;
       applyCameraLook();
     });
 
@@ -186,15 +181,11 @@
         state.lookPointerId = null;
       }
     };
-    window.addEventListener("pointerup", releaseLook);
-    window.addEventListener("pointercancel", releaseLook);
+    canvas.addEventListener("pointerup", releaseLook);
+    canvas.addEventListener("pointercancel", releaseLook);
 
-    window.addEventListener("keydown", (e) => {
-      state.keys.add(e.code);
-    });
-    window.addEventListener("keyup", (e) => {
-      state.keys.delete(e.code);
-    });
+    window.addEventListener("keydown", (e) => state.keys.add(e.code));
+    window.addEventListener("keyup", (e) => state.keys.delete(e.code));
   }
 
   function updateMovement() {
@@ -208,7 +199,7 @@
 
     if (Math.abs(inputX) < 0.04 && Math.abs(inputZ) < 0.04) return;
 
-    const speed = 0.11;
+    const speed = 0.16;
     const forward = new THREE.Vector3(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
     const right = new THREE.Vector3(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
 
@@ -217,28 +208,23 @@
       .addScaledVector(forward, -inputZ * speed);
 
     state.camera.position.add(delta);
-    state.camera.position.x = THREE.MathUtils.clamp(state.camera.position.x, -2.5, 2.5);
-    state.camera.position.z = THREE.MathUtils.clamp(state.camera.position.z, -14, 14);
-    state.camera.position.y = 1.75;
-
-    if (state.controls) {
-      state.controls.target.add(delta);
-      state.controls.update();
-    } else {
-      applyCameraLook();
-    }
+    state.camera.position.x = THREE.MathUtils.clamp(state.camera.position.x, -4.6, 4.6);
+    state.camera.position.z = THREE.MathUtils.clamp(state.camera.position.z, -16, 16);
+    state.camera.position.y = 1.85;
   }
 
   function initRenderer(container) {
+    injectStyles();
+
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xc9d3de);
+    scene.background = new THREE.Color(0xd5dde6);
 
-    const camera = new THREE.PerspectiveCamera(55, width / height, 0.1, 120);
+    const camera = new THREE.PerspectiveCamera(60, width / height, 0.1, 160);
     const cfg = window.RailWalkStation?.config;
-    camera.position.set(...(cfg?.cameraPos || [0, 1.75, 7.2]));
+    camera.position.set(...(cfg?.cameraPos || [0, 1.85, 11.5]));
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -252,30 +238,20 @@
     if (oldCanvas) oldCanvas.remove();
     container.appendChild(renderer.domElement);
 
-    const hemi = new THREE.HemisphereLight(0xf7fafc, 0x7c8a99, 1.15);
+    const hemi = new THREE.HemisphereLight(0xf7fafc, 0x8a99a8, 1.25);
     scene.add(hemi);
 
-    const dir = new THREE.DirectionalLight(0xffffff, 1.1);
-    dir.position.set(4, 8, 6);
+    const dir = new THREE.DirectionalLight(0xffffff, 1.15);
+    dir.position.set(4, 10, 8);
     scene.add(dir);
-
-    let controls = null;
-    if (typeof THREE.OrbitControls === "function") {
-      controls = new THREE.OrbitControls(camera, renderer.domElement);
-      controls.enableDamping = true;
-      controls.enablePan = false;
-      controls.maxPolarAngle = Math.PI * 0.49;
-      controls.target.set(...(cfg?.cameraTarget || [0, 1.35, 0]));
-      controls.update();
-    } else {
-      camera.lookAt(...(cfg?.cameraTarget || [0, 1.35, 0]));
-    }
 
     state.scene = scene;
     state.camera = camera;
     state.renderer = renderer;
-    state.controls = controls;
-    syncAnglesFromCamera();
+    state.yaw = 0;
+    state.pitch = 0;
+    applyCameraLook();
+
     bindLookAndKeys(renderer.domElement);
     createJoystick();
   }
@@ -293,9 +269,7 @@
         lineColor: first.lineColor || DEFAULT_ROUTE.lineColor,
         destination: first.destination || DEFAULT_ROUTE.destination
       };
-    } catch (_) {
-      // 保留預設西門站（G12）遊戲設定
-    }
+    } catch (_) {}
   }
 
   function rebuildStation(override = {}) {
@@ -313,25 +287,17 @@
     const cfg = state.stationGroup.userData?.config || window.RailWalkStation.config;
     if (cfg) {
       state.camera.position.set(...cfg.cameraPos);
-      if (state.controls) {
-        state.controls.target.set(...cfg.cameraTarget);
-        state.controls.update();
-      } else {
-        state.camera.lookAt(...cfg.cameraTarget);
-      }
-      syncAnglesFromCamera();
+      state.yaw = 0;
+      state.pitch = 0;
+      applyCameraLook();
     }
   }
 
   function attachCabinIfAvailable() {
     if (!state.scene || !window.RailWalkCabin?.buildCabin) return;
-    if (state.cabinGroup) {
-      state.scene.remove(state.cabinGroup);
-    }
+    if (state.cabinGroup) state.scene.remove(state.cabinGroup);
     state.cabinGroup = window.RailWalkCabin.buildCabin();
-    if (state.cabinGroup) {
-      state.scene.add(state.cabinGroup);
-    }
+    if (state.cabinGroup) state.scene.add(state.cabinGroup);
   }
 
   function handleResize() {
@@ -348,7 +314,6 @@
     if (state.disposed) return;
     state.rafId = requestAnimationFrame(loop);
     updateMovement();
-    if (state.controls) state.controls.update();
     state.renderer.render(state.scene, state.camera);
   }
 
@@ -363,7 +328,6 @@
       state.joystickEl.remove();
       state.joystickEl = null;
     }
-    if (state.controls) state.controls.dispose();
     if (state.renderer) {
       state.renderer.dispose();
       state.renderer.domElement?.remove();
